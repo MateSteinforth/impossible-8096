@@ -7,6 +7,15 @@ Everything on screen is made of the letters in the character ROM.
 
 [![Six scenes from the demo](docs/scenes.png)](https://youtu.be/9MhxWg-Btx4)
 
+## Also here: DOOM for the PET 8096
+
+A playable Doom-style shooter for the same machine, with angled walls, stairs, windows, monsters, doors and a shotgun,
+drawn with ROM characters on the normal text screen. It is a new game with its own level and art.
+
+**[▶ Watch the DOOM video on YouTube](https://youtu.be/mahm3BY9gA4)** · **[Get the game and its source on the `doom` branch](https://github.com/MateSteinforth/impossible-8096/tree/doom)**
+
+[![Six scenes from DOOM for the PET 8096](docs/doom.png)](https://youtu.be/mahm3BY9gA4)
+
 ## Run it
 
 You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after about a minute.
