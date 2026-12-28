@@ -6,7 +6,7 @@ over the picture (so no frame can be dropped); a second one runs in real time an
 Needs VICE 3.10 (xpet) and ffmpeg. Takes about a minute and a half."""
 import os,re,socket,struct,subprocess,tempfile,time
 X=os.environ.get('XPET','/Applications/vice-arm64-gtk3-3.10/bin/xpet'); PRG=os.path.abspath('impossible.prg')
-OUT='impossible-8096.mp4'; CYCLES=16650; FRAMES=3600; W,H=704,256; PORT=6555
+OUT='impossible-8096.mp4'; CYCLES=16800; FRAMES=3600; W,H=704,256; PORT=6555
 LBL={x.split('.')[-1]:int(x.split()[1],16) for x in open('impossible.lbl').read().split('\n') if x}
 tmp=tempfile.mkdtemp(); T=lambda n: os.path.join(tmp,n)
 def vice(*a):

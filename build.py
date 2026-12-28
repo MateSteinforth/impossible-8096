@@ -7,6 +7,16 @@ env=lambda k,d: int(os.environ.get(k,d))
 KD,SLACK,ONLY=env('KD',0),env('SLACK',0),env('ONLY',-1); OUT=os.environ.get('OUT','impossible')
 CG=open('/Applications/vice-arm64-gtk3-3.10/VICE.app/Contents/Resources/share/vice/PET/characters-2.901447-10.bin','rb').read()
 E=160
+# The video frame is LINES scanlines: 48 lead-in, 160 effect, 128 captions. Rules that keep it alive on real chips:
+# - R5 (vertical adjust) stays 0. A UM6845R whose R5 is cleared during the adjust never resets its row counter.
+# - R4 and R9 are collapsed on effect line 0, while the row and scanline counters are 0. (A HD6845S starts every
+#   caption frame a line later, so there it is the last line of the lead-in, which is what that chip wants.)
+# - R7 is out of reach (NOVS) except in the caption frame, or there is a second vsync in the picture.
+# - R12/R13 must not change during row 0 of a frame that shows more than that row: a UM6845R reads them again on
+#   every scanline of row 0.
+# - R9 is never above 7: on the 8296 scanline address line RA4 is a RAM address line.
+# VICE sizes its window from R4, R6 and R9 on line 16 of the lead-in; R4=NOEND there makes it leave the size alone.
+LINES=336; FC=LINES*50; NOVS=NOEND=100
 # ---- which byte does each screen code show in character row 0?
 row0={}
 for c in range(256):
@@ -170,14 +180,14 @@ def edgetab():
 EDG=edgetab(); assert len(EDG)==12
 plain.update(KTT=KT,KYT=KY,RCL=[v&255 for v in RC],RCH=[v>>8 for v in RC],LVT=LVL,PBT=PB,CST=CSH,
   EV0=[e[0] for e in EDG],EV1=[e[1] for e in EDG],EFL=[e[2] for e in EDG],EFR=[e[3] for e in EDG],
-  X1L=[((96+2*i)*50-67)&255 for i in range(8)],X1H=[((96+2*i)*50-67)>>8 for i in range(8)],
+  X1L=[(3155+100*i)&255 for i in range(8)],X1H=[(3155+100*i)>>8 for i in range(8)],
   X3L=[((44-2*i)*50-2)&255 for i in range(8)],X3H=[((44-2*i)*50-2)>>8 for i in range(8)])
 paged['TRP']=TRT
-# ---- captions: rows 1 and 3 of the six rows shown under each effect
+# ---- captions: rows 2 and 4 of the six rows shown under each effect
 CAP={TWI:(40,"SOLID, SHADED, TWISTING","EVERY SCANLINE IS A COMPLETE CRTC FRAME"),
  FLO:(FW,"ROLLING CHESSBOARD WORLD","36 ROWS OF LETTERS, CHOSEN PER SCANLINE"),
  HEL:(40,"THREE BRAIDED TUBES","NO BITMAP. NO CUSTOM FONT. ONLY LETTERS."),
- KFR:(80,"KEFRENS BARS . OUTRUNNING THE ELECTRON BEAM","ONE ROW OF TEXT, REWRITTEN 159 TIMES A FRAME, 50 CYCLES EACH"),
+ KFR:(80,"KEFRENS BARS . OUTRUNNING THE ELECTRON BEAM","ONE ROW OF TEXT, REWRITTEN 158 TIMES A FRAME, 50 CYCLES EACH"),
  BAL_:(32,"SPINNING, SQUASHING BALL","PRECALCULATED IN THE EXTRA 64K"),
  CHA:(80,"THREE-LAYER CHECKERBOARD FLIGHT . 640 PIXELS . 60 FPS","STREAMED THROUGH THE 8096 BANK SWITCH"),
  CUB:(24,"REAL SHADED 3D CUBE","EVERY POINT COMPUTED NOW"),
@@ -190,7 +200,7 @@ zp='''frm busy pend kbank fgb kvec kveh vvec vveh bh bl kidx khp klp ky0 seq due
 src srh dst dsh d2 d2h cnt cnt2 tmp acc cur nc ppl pph cf lin wlim bit3 s0 s1 s2 a0 a1 b0 b1 c0 c1 m l0 l1 l2
 r0 r1 r2 r3 r4 r5 r6 r7 bph bk row rowh
 ac1 ac2 sp1 sp2 pg1 pg2 p1 p2 rot k2p k2h pan cdir gy ft ftb bt bsp fcnt
-armc armp need cap caph part cmode cst hov rdy rbuf an1 an2 an3 step tick bar lead lage rnd st mtm'''.split()
+armc armp m8296 need cap caph part cmode cst hov rdy rbuf an1 an2 an3 step tick bar lead lage rnd st mtm'''.split()
 syms.update({z:2+i for i,z in enumerate(zp)}); assert 2+len(zp)<0x90,len(zp)
 # the cube runs only after the precalculation, so it reuses that code's zero page and its spent input tables
 alias=dict(q1='src',q1h='srh',q2='dst',q2h='dsh',m1='tmp',m2='acc',ro='cur',xt='nc',rowx='ppl',cch='pph',pl='cf',ei='lin',sl='wlim',sr='bit3',
@@ -203,7 +213,7 @@ def ptr(off): h,l=ma(off); return crt(12,h)+crt(13,l)
 def blank(): return ' lda #12\n sta CR\n lda bh\n sta CD\n lda #13\n sta CR\n lda bl\n sta CD\n' # 26
 def sync(lab,d): return f""" .align 256
 {lab}w: lda $e845
- cmp #$36
+ cmp #$39
  bne {lab}w
  nop
  nop
@@ -215,8 +225,8 @@ def sync(lab,d): return f""" .align 256
  sta {lab}b+1
 {lab}b: bcs *+2
  .byte $c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c5,$ea
-{delay(d,lab+'d')}"""
-D0=59+KD
+{crt(4,5)}{delay(d,lab+'d')}"""
+T1A=3555; D0=325+KD
 def start(kern,vbl,w,idx=None,hi=None,lo=None,y0=0,bank=0,lolo=0,armed=False):
     """publish a part to the interrupt engine"""
     s=' jsr clear\n sei\n'
@@ -226,13 +236,15 @@ def start(kern,vbl,w,idx=None,hi=None,lo=None,y0=0,bank=0,lolo=0,armed=False):
     return s+' cli\n rts\n'
 def copy(name,n):
     return ' ldx #0\n'+f'cp{name}:\n'+''.join(f' lda {name}+{i},x\n sta $8000+{i},x\n' for i in range(0,n-255,256))+f' lda {name}+{n-256},x\n sta $8000+{n-256},x\n inx\n bne cp{name}\n'
+def invcopy():
+    return ''.join(f' lda FLR+{i},x\n eor #$80\n sta $8800+{i},x\n' for i in [*range(0,FN*FW-255,256),FN*FW-256])
 def cube():
-    t='\n; ================= the cube: display chain of four crtc frames, no cpu needed in between\n; A lead-in 96+hov lines | C cube 38 rows x 2 lines | E gap | D captions\ncubirq: ldx cst\n beq cuA\n dex\n beq cuC\n dex\n bne cuD\n jmp cuE\ncuA: inc frm\n{crt(9,31)}{crt(4,2)}\n lda #5\n sta CR\n lda hov\n asl\n sta CD\n{crt(6,7)}\n lda rdy\n beq cA1\n dec rdy\n lda rbuf\n beq cA0\n{ptr(CBUF)}\n jmp cA2\ncA0:\n{ptr(0)}\n jmp cA2\ncA1: lda rdy              ; nothing new: show the buffer that is not being drawn\n lda rbuf\n beq cA3\n lda drawing\n beq cA4\ncA5:\n{ptr(0)}\n jmp cA2\ncA3: lda drawing\n beq cA5\ncA4:\n{ptr(CBUF)}\ncA2: lda #<3798\n ldy #>3798\n jmp cuX\ncuC:\n{crt(9,1)}{crt(4,37)}{crt(5,0)}{crt(6,38)}{ptr(0x728)}\n ldx hov\n lda X3L,x\n ldy X3H,x\n jmp cuX\ncuE: ldx hov\n lda #9\n sta CR\n txa\n eor #$ff\n sec\n adc #21                  ; two rows of 22-hov lines\n sta CD\n{crt(4,1)}{crt(6,1)}\n lda #<5913\n ldy #>5913\ncuX: sta $e846\n sty $e847\n inc cst\n jmp irqx\ncuD:\n{crt(9,7)}{crt(4,13)}{crt(5,5)}{crt(6,6)}{ptr(0x788)}\n lda #0\n sta cst\n lda frm\n asl\n tax\n lda SN,x                 ; hover\n lsr\n lsr\n lsr\n lsr\n sta hov\n tax\n lda X1L,x\n sta $e846\n lda X1H,x\n sta $e847\n jsr music\n lda due\n beq cuD9\n ldx seq\n jsr isok\n bcc cuD9\n lda #0\n sta cmode\n lda #<16648\n sta $e846\n lda #>16648\n sta $e847\n{blank()}\n jsr null\ncuD9: jmp irqx\ncubein:\n{ptr(0x788)}\n lda #0\n sta cst\n sta hov\n lda X1L\n sta $e846\n lda X1H\n sta $e847\n lda #1\n sta cmode\n rts\n; ----------------- init: work tables go where the spent precalc input was\nicu: lda #0\n tax\n sta q1\n sta q2\n sta rdy\n sta drawing\n lda #32\ncu1: sta $8000,x\n sta $8100,x\n sta $8200,x\n sta $8300,x\n sta $8400,x\n sta $8500,x\n sta $8600,x\n inx\n bne cu1\n ldx #$27\ncu2: sta $8700,x\n dex\n bpl cu2\n lda #0                   ; quarter squares f(i)=i*i/4, 9 bit index\n sta SQL\n sta SQH\n sta tt\n sta sg\n sta y0\n sta y1\n lda #>SQL\n sta q1h\n lda #>SQH\n sta q2h\n ldy #0\ncu3: tya                  ; f(i+1)=f(i)+(i+1)/2\n clc\n adc #1\n sta tt\n lda sg\n lsr\n lda tt\n ror\n ldx tt\n bne cu4\n lda sg\n bne cu5\n lda #128\ncu4: clc\n adc y0\n sta y0\n bcc cu6\n inc y1\ncu6: iny\n bne cu7\n inc sg\n inc q1h\n inc q2h\ncu7: lda y0\n sta (q1),y\n lda y1\n sta (q2),y\n jmp cu3\ncu5: ldx #0               ; eight fill chains: sta base+23,x ... sta base+0,x, rts\ncu8: lda chb,x\n sta d2\n lda chh,x\n sta d2h\n txa\n clc\n adc #>VC\n sta q1h\n lda #0\n sta q1\n lda d2\n clc\n adc #23\n sta d2\n bcc cu9\n inc d2h\ncu9: ldy #0\ncua: lda #$9d\n sta (q1),y\n iny\n lda d2\n sta (q1),y\n iny\n lda d2h\n sta (q1),y\n iny\n lda d2\n bne cub\n dec d2h\ncub: dec d2\n cpy #72\n bne cua\n lda #$60\n sta (q1),y\n inx\n cpx #8\n bne cu8\n lda #>SQL\n sta q1h\n lda #>SQH\n sta q2h\n lda #1\n sta rbuf\n ldx #75\ncuo: lda #24\n sta OL,x\n lda #0\n sta OR,x\n dex\n bpl cuo\n lda frm\n sta lastf\n jsr cubegen\n lda #2\n sta armp\n lda #1\n sta armc\n rts\nchb: .byte 0,240,224,208,<CBUF,<CBUF+240,<CBUF+480,<CBUF+720\nchh: .byte $80,$80,$81,$82,>$8000+CBUF,>$8000+CBUF+240,>$8000+CBUF+480,>$8000+CBUF+720\n; ----------------- |m1|*m2 , m1 signed, m2 unsigned -> A = hi, mt = lo\numul: lda m1\n bpl um1\n eor #$ff\n clc\n adc #1\num1: sta q1\n sta q2\n ldy m2\n sec\n sbc m2\n bcs um2\n eor #$ff\n adc #1\num2: tax\n sec\n lda (q1),y\n sbc SQL,x\n sta mt\n lda (q2),y\n sbc SQH,x\n rts\n; signed m1 * signed m2 / 128\nsmul: lda m1\n eor m2\n sta sg2\n lda m2\n bpl sm1\n eor #$ff\n clc\n adc #1\n sta m2\nsm1: jsr umul\n asl mt\n rol\n ldy mt\n cpy #128\n adc #0\n bit sg2\n bpl sm2\n eor #$ff\n clc\n adc #1\nsm2: rts\n; ----------------- one frame, from angles to pixels\ncubefr: lda due\n bne cfr9\n lda rdy\n bne cubefr\n lda frm                  ; turn by the time that really passed\n sec\n sbc lastf\n tax\n clc\n adc lastf\n sta lastf\n cpx #8\n bcc cfa\n ldx #2\ncfa: inc an1\n inc a3f\n lda a3f\n and #3\n beq cfb\n dec an2\n lsr\n bcc cfb\n inc an3\ncfb: dex\n bne cfa\ncubegen: lda rbuf\n eor #1\n sta rbuf\n lda #1\n sta drawing\n jsr xform\n jsr faces\n jsr scan\n jsr paint\n sei\n lda #1\n sta rdy\n lda #0\n sta drawing\n cli\ncfr9: rts\n; rotation matrix: three columns, from sums of sines (no products needed for two axes)\nxform: lda #<VC3\n sta vp\n lda #>VC3\n sta vph\n lda an1\n clc\n adc an2\n tax                      ; a+b\n lda an2\n sec\n sbc an1\n tay                      ; b-a\n lda SN+64,y\n sec\n sbc SN+64,x\n sta MX+1\n lda SN,x\n sec\n sbc SN,y\n sta MZ+1\n lda an1\n sec\n sbc an2\n tay                      ; a-b\n lda SN,x\n sec\n sbc SN,y\n sta MX+2\n lda SN+64,y\n sec\n sbc SN+192,x\n sta MZ+2\n ldx an2\n lda SN+64,x\n sec\n sbc SN+192,x\n sta MX\n lda SN+128,x\n sec\n sbc SN,x\n sta MZ\n ldx an1\n lda SN+64,x\n sec\n sbc SN+192,x\n sta MY+1\n lda SN+128,x\n sec\n sbc SN,x\n sta MY+2\n lda #0\n sta MY\n ldx an3                  ; third axis: spin around the view direction\n lda SN+64,x\n sec\n sbc SN+192,x\n sta tx\n lda SN,x\n sec\n sbc SN+128,x\n sta nx\n ldx #2\nxf1: stx vi\n lda MX,x\n sta px\n lda MY,x\n sta y0\n lda px\n sta m1\n lda tx\n sta m2\n jsr smul\n sta y1\n lda y0\n sta m1\n lda nx\n sta m2\n jsr smul\n sta tt\n lda y1\n sec\n sbc tt\n ldx vi\n sta MX,x\n lda px\n sta m1\n lda nx\n sta m2\n jsr smul\n sta y1\n lda y0\n sta m1\n lda tx\n sta m2\n jsr smul\n clc\n adc y1\n ldx vi\n sta MY,x\n dex\n bpl xf1\n; eight corners = half of +-A +-B +-C, then perspective\n ldx #6\nvm1: lda #3               ; the opposite corner is the negative\n sta vi\nvm2: jsr corner\n ldy vi\n sta (vp),y\n eor #$ff\n clc\n adc #1\n pha\n tya\n eor #7\n tay\n pla\n sta (vp),y\n dec vi\n bpl vm2\n lda vp\n clc\n adc #8\n sta vp\n dex\n dex\n dex\n bpl vm1\n lda #7\n sta vi\nvt1: ldx vi\n lda VC3,x                ; z picks the perspective scale\n clc\n adc #128\n lsr\n tax\n lda KTT,x\n sta px\n lda KYT,x\n sta m2\n ldx vi\n lda VC3+8,x\n sta m1\n jsr umul\n asl mt\n adc #0\n bit m1\n bmi vt2\n clc\n adc #76\n bcc vt3\nvt2: eor #$ff\n sec\n adc #76\nvt3: ldy vi\n sta VY,y\n ldx vi\n lda VC3+16,x\n sta m1\n lda px\n sta m2\n jsr umul\n asl mt\n rol\n asl mt\n adc #0\n bit m1\n bmi vt4\n clc\n adc #96\n bcc vt5\nvt4: eor #$ff\n sec\n adc #96\nvt5: ldy vi\n sta VX,y\n dec vi\n bpl vt1\n rts\ncorner: lda vi            ; x = 0/3/6 for the x/y/z row; excess-128 arithmetic\n lsr\n sta y1\n lda MX,x\n bcs co1\n eor #$ff\n adc #1\nco1: clc\n adc #128\n sta y0\n lsr y1\n lda MX+1,x\n bcs co2\n eor #$ff\n adc #1\nco2: clc\n adc #128\n ldy #0\n clc\n adc y0\n bcc co3\n iny\nco3: sta y0\n lsr y1\n lda MX+2,x\n bcs co4\n eor #$ff\n adc #1\nco4: clc\n adc #128\n clc\n adc y0\n bcc co5\n iny\nco5: sty y1\n lsr y1\n ror\n clc\n adc #64\n rts\n; which faces look at us, and how much light do they get\nfaces: ldx #2\nfa1: txa\n asl\n tay\n lda #0\n sta SH,y\n sta SH+1,y\n lda MZ,x\n bmi fa3\n cmp #21                  ; perspective: must lean towards the eye\n bcc fa9\n jsr light\n jmp fa5\nfa3: cmp #$ec\n bcs fa9\n iny\n jsr light\n eor #$ff\n clc\n adc #1\nfa5: cmp #0\n bpl fa6\n lda #0\nfa6: lsr\n lsr\n lsr\n stx tt\n tax\n lda LVT,x\n ldx tt\n sta SH,y\nfa9: dex\n bpl fa1\n rts\nlight: lda MX,x           ; (x+y)/2 + 5z/8\n cmp #128\n ror\n sta tt\n lda MY,x\n cmp #128\n ror\n clc\n adc tt\n sta tt\n lda MZ,x\n cmp #128\n ror\n pha\n clc\n adc tt\n sta tt\n pla\n cmp #128\n ror\n cmp #128\n ror\n clc\n adc tt\n rts\n; walk all visible edges, note where they cross each row\nscan: lda #$ff\n ldx #37\nsn1: sta XS,x\n sta XS+38,x\n sta XS+76,x\n sta XS+114,x\n dex\n bpl sn1\n lda #11\n sta ei\nsn2: ldx ei\n ldy EFL,x\n lda SH,y\n sta sl\n ldy EFR,x\n lda SH,y\n sta sr\n cmp sl\n bne sn3                  ; hidden, or same shade on both sides\nsn9: dec ei\n bpl sn2\n rts\nsn3: ldy EV0,x\n lda EV1,x\n tax\n lda VY,x\n cmp VY,y\n bcs sn4\n stx tt                   ; always walk downwards\n tya\n tax\n ldy tt\n lda sl\n pha\n lda sr\n sta sl\n pla\n sta sr\nsn4: lda VY,y\n sta y0\n clc\n adc #1\n lsr\n lsr\n sta ro\n lda VY,x\n sec\n sbc y0\n sta y1                   ; dy\n lda VY,x\n clc\n adc #1\n lsr\n lsr\n sta rr\n cmp ro\n beq sn9\n lda VX,y\n sta xh\n lda VX,x\n ldx #0\n sec\n sbc xh\n bcs sn5\n eor #$ff\n adc #1\n dex\nsn5: stx sg\n sta dh                   ; |dx|\n lda ro\n asl\n asl\n adc #2\n sec\n sbc y0\n sta e4l                  ; quarter rows down to the first row centre\n lda dh                   ; slope = dx * 1024/dy , 8.8\n sta q1\n sta q2\n ldx y1\n ldy RCL,x\n sty m2\n lda RCH,x\n pha\n lda dh\n jsr um1\n sta dl\n pla\n sta m2\n lda dh\n jsr um1\n tay\n lda mt\n clc\n adc dl\n sta dl\n bcc sn6\n iny\nsn6: sty dh\n lda #128\n sta xl\n ldx e4l\n beq sn8\n lda dh\n lsr\n sta e4h\n lda dl\n ror\n lsr e4h\n ror\n sta e4l\nsn7: bit sg\n bmi sna\n lda xl\n clc\n adc e4l\n sta xl\n lda xh\n adc e4h\n sta xh\n jmp snb\nsna: lda xl\n sec\n sbc e4l\n sta xl\n lda xh\n sbc e4h\n sta xh\nsnb: dex\n bne sn7\nsn8: bit sg\n bpl snc\n lda #0\n sec\n sbc dl\n sta dl\n lda #0\n sbc dh\n sta dh\nsnc: ldx sr\n lda CST,x\n sta snr+1\n sta sir+1\n lda sl\n asl\n adc sl\n asl\n adc sr\n tax\n lda PBT,x\n sta snt+1\n sta sit+1\n ldx #<XS\n lda sl\n beq snd\n ldx #<XS+114\n lda sr\n bne inner\nsnd: stx snp+1\n stx snq+1\n stx sns+1\n ldy ro\n ldx xh\nsne: txa\nsnp: sta XS,y\nsnt: lda #0\nsnq: sta TS,y\nsnr: lda #0\nsns: sta RS,y\n lda xl\n clc\n adc dl\n sta xl\n txa\n adc dh\n tax\n iny\n cpy rr\n bne sne\n jmp sn9\ninner: ldy ro             ; edges between two lit faces: up to two per row, keep them sorted\nsni: lda XS+38,y\n cmp #$ff\n beq snj\n cmp xh\n bcc snk\n sta XS+76,y\n lda TS+38,y\n sta TS+76,y\n lda RS+38,y\n sta RS+76,y\nsnj: lda xh\n sta XS+38,y\nsit: lda #0\n sta TS+38,y\nsir: lda #0\n sta RS+38,y\n jmp snl\nsnk: lda xh\n sta XS+76,y\n lda sit+1\n sta TS+76,y\n lda sir+1\n sta RS+76,y\nsnl: lda xl\n clc\n adc dl\n sta xl\n lda xh\n adc dh\n sta xh\n iny\n cpy rr\n bne sni\n jmp sn9\n; paint 38 rows of 24 characters\npaint: ldx #0\n lda rbuf\n beq pab\n ldx #38\npab:\n txa\n clc\n adc #<OL\n sta po0+1\n sta po2+1\n sta po4+1\n txa\n clc\n adc #<OR\n sta po1+1\n sta po3+1\n lda po0+1\n sta olp\n lda po1+1\n sta orp\n lda #>OL\n sta olh\n lda #>OR\n sta orh\n lda rbuf\n asl\n asl\n sta grp\n lda #0\n sta ro\npa0: ldx grp              ; next group of ten rows shares one fill chain\n txa\n clc\n adc #>VC\n sta pj0+2\n sta pj1+2\n sta pj2+2\n sta pj3+2\n sta pj4+2\n sta pj5+2\n lda chb,x\n sta ps0+1\n sta ps1+1\n sta ps2+1\n sta ps3+1\n lda chh,x\n sta ps0+2\n sta ps1+2\n sta ps2+2\n sta ps3+2\n lda #0\npa1: sta rowx             ; carry clear here\n ldy ro\n lda XS,y\n cmp #$ff\n bne pz0\npo0: ldx OL,y             ; empty row: wipe what was there, if anything\n cpx #24\n beq pa3\npo1: lda OR,y\n stx sg\n sec\n sbc sg\n pha\n txa\n clc\n adc rowx\n tax\n lda #24\npo4: sta OL,y\n lda #0\n sta (orp),y\n pla\n tay\n lda ENT,y\n sta pj5+1\n lda #$20\npj5: jsr VC\npa3: jmp pa4\npz0: sta tt\n lsr\n lsr\n lsr\n sta sg\n clc\n adc rowx\n sta xt\npo2: ldx OL,y\n lda sg\n sta (olp),y\n stx sg\n sec\n sbc sg                   ; silhouette moved in: wipe only the gap\n beq pf0\n bcc pf0\n pha\n txa\n clc\n adc rowx\n tax\n pla\n tay\n lda ENT,y\n sta pj0+1\n lda #$20\npj0: jsr VC\n ldy ro\npf0: ldx xt\n lda RS+0,y\n sta cch\n lda tt\n and #7\n ora TS+0,y\n tay\n lda TRP,y\nps0: sta $8000,x\n inx\n ldy ro\n lda XS+38,y\n cmp #$ff\n beq pn1\n sta tt\n lsr\n lsr\n lsr\n clc\n adc rowx\n sta xt\n stx sg\n sec\n sbc sg\n beq pf1\n bcc pf1\n tay\n lda ENT,y\n sta pj1+1\n lda cch\npj1: jsr VC\n ldy ro\npf1: ldx xt\n lda RS+38,y\n sta cch\n lda tt\n and #7\n ora TS+38,y\n tay\n lda TRP,y\nps1: sta $8000,x\n inx\npn1:\n ldy ro\n lda XS+76,y\n cmp #$ff\n beq pn2\n sta tt\n lsr\n lsr\n lsr\n clc\n adc rowx\n sta xt\n stx sg\n sec\n sbc sg\n beq pf2\n bcc pf2\n tay\n lda ENT,y\n sta pj2+1\n lda cch\npj2: jsr VC\n ldy ro\npf2: ldx xt\n lda RS+76,y\n sta cch\n lda tt\n and #7\n ora TS+76,y\n tay\n lda TRP,y\nps2: sta $8000,x\n inx\npn2:\n ldy ro\n lda XS+114,y\n cmp #$ff\n beq pn3\n sta tt\n lsr\n lsr\n lsr\n clc\n adc rowx\n sta xt\n stx sg\n sec\n sbc sg\n beq pf3\n bcc pf3\n tay\n lda ENT,y\n sta pj3+1\n lda cch\npj3: jsr VC\n ldy ro\npf3: ldx xt\n lda RS+114,y\n sta cch\n lda tt\n and #7\n ora TS+114,y\n tay\n lda TRP,y\nps3: sta $8000,x\n inx\npn3:\n ldy ro\n txa\n sec\n sbc rowx\n sta sg\npo3: lda OR,y             ; old right end beyond the new one?\n pha\n lda sg\n sta (orp),y\n pla\n sec\n sbc sg\n beq pa4\n bcc pa4\n tay\n lda ENT,y\n sta pj4+1\n lda #$20\npj4: jsr VC\npa4: inc ro\n lda ro\n cmp #38\n beq pa9\n lda rowx\n clc\n adc #24\n cmp #240\n bcs pa5\n jmp pa1\npa5: inc grp\n jmp pa0\npa9: rts\nENT: .byte 72,69,66,63,60,57,54,51,48,45,42,39,36,33,30,27,24,21,18,15,12,9,6,3,0\n'
-    return re.sub(r'\{((?:crt|ptr|blank)\([^{}]*\))\}',lambda m:eval(m[1]),t)
+    t='\n; ================= the cube: display chain of four crtc frames, no cpu needed in between\n; A lead-in 88+2*hov lines, 8-line rows, from row 3 on 2-line rows | C cube 38 rows x 2 lines | E gap 44-2*hov | D captions\ncubirq: ldx cst\n beq cuA\n dex\n beq cuB\n dex\n bne cud1\n jmp cuC\ncud1: dex\n bne cud2\n jmp cuE\ncud2: jmp cuD\ncuA: inc frm\n{crt(4,NOEND)}{crt(6,2)}{crt(7,NOVS)}\n ldx hov\n lda X1L,x\n ldy X1H,x\n jmp cuX\ncuB:\n{crt(9,1)}\n lda #4\n sta CR\n lda hov\n clc\n adc #34\n sta CD\n lda rdy\n beq cA1\n dec rdy\n lda rbuf\n beq cA0\n{ptr(CBUF)}\n jmp cA2\ncA0:\n{ptr(0)}\n jmp cA2\ncA1: lda rdy              ; nothing new: show the buffer that is not being drawn\n lda rbuf\n beq cA3\n lda drawing\n beq cA4\ncA5:\n{ptr(0)}\n jmp cA2\ncA3: lda drawing\n beq cA5\ncA4:\n{ptr(CBUF)}\ncA2: lda #<3798\n ldy #>3798\n jmp cuX\ncuC:\n{crt(4,37)}{crt(6,38)}{ptr(0x728)}\n ldx hov\n lda X3L,x\n ldy X3H,x\n jmp cuX\ncuE: ldx hov\n lda #4\n sta CR\n txa\n eor #$ff\n clc\n adc #22                  ; 22-hov rows\n sta CD\n{crt(6,1)}\n lda #<6413\n ldy #>6413\ncuX: sta $e846\n sty $e847\n inc cst\n jmp irqx\ncuD:\n{crt(9,7)}{crt(4,15)}{crt(6,6)}{crt(7,13)}\n lda #0\n sta cst\n lda frm\n asl\n tax\n lda SN,x                 ; hover\n lsr\n lsr\n lsr\n lsr\n sta hov\n lda #<1226\n sta $e846\n lda #>1226\n sta $e847\n jsr music\n lda due\n beq cuD9\n ldx seq\n jsr isok\n bcc cuD9\n lda #0\n sta cmode\n lda #<{FC-2}\n sta $e846\n lda #>{FC-2}\n sta $e847\n{blank()}\n jsr null\ncuD9: jmp irqx\ncubein:\n{ptr(0x728)}\n lda #0\n sta cst\n sta hov\n lda #<1226\n sta $e846\n lda #>1226\n sta $e847\n lda #1\n sta cmode\n rts\n; ----------------- init: work tables go where the spent precalc input was\nicu: lda #0\n tax\n sta q1\n sta q2\n sta rdy\n sta drawing\n lda #32\ncu1: sta $8000,x\n sta $8100,x\n sta $8200,x\n sta $8300,x\n sta $8400,x\n sta $8500,x\n sta $8600,x\n inx\n bne cu1\n ldx #$27\ncu2: sta $8700,x\n dex\n bpl cu2\n lda #0                   ; quarter squares f(i)=i*i/4, 9 bit index\n sta SQL\n sta SQH\n sta tt\n sta sg\n sta y0\n sta y1\n lda #>SQL\n sta q1h\n lda #>SQH\n sta q2h\n ldy #0\ncu3: tya                  ; f(i+1)=f(i)+(i+1)/2\n clc\n adc #1\n sta tt\n lda sg\n lsr\n lda tt\n ror\n ldx tt\n bne cu4\n lda sg\n bne cu5\n lda #128\ncu4: clc\n adc y0\n sta y0\n bcc cu6\n inc y1\ncu6: iny\n bne cu7\n inc sg\n inc q1h\n inc q2h\ncu7: lda y0\n sta (q1),y\n lda y1\n sta (q2),y\n jmp cu3\ncu5: ldx #0               ; eight fill chains: sta base+23,x ... sta base+0,x, rts\ncu8: lda chb,x\n sta d2\n lda chh,x\n sta d2h\n txa\n clc\n adc #>VC\n sta q1h\n lda #0\n sta q1\n lda d2\n clc\n adc #23\n sta d2\n bcc cu9\n inc d2h\ncu9: ldy #0\ncua: lda #$9d\n sta (q1),y\n iny\n lda d2\n sta (q1),y\n iny\n lda d2h\n sta (q1),y\n iny\n lda d2\n bne cub\n dec d2h\ncub: dec d2\n cpy #72\n bne cua\n lda #$60\n sta (q1),y\n inx\n cpx #8\n bne cu8\n lda #>SQL\n sta q1h\n lda #>SQH\n sta q2h\n lda #1\n sta rbuf\n ldx #75\ncuo: lda #24\n sta OL,x\n lda #0\n sta OR,x\n dex\n bpl cuo\n lda frm\n sta lastf\n jsr cubegen\n lda #2\n sta armp\n lda #1\n sta armc\n rts\nchb: .byte 0,240,224,208,<CBUF,<CBUF+240,<CBUF+480,<CBUF+720\nchh: .byte $80,$80,$81,$82,>$8000+CBUF,>$8000+CBUF+240,>$8000+CBUF+480,>$8000+CBUF+720\n; ----------------- |m1|*m2 , m1 signed, m2 unsigned -> A = hi, mt = lo\numul: lda m1\n bpl um1\n eor #$ff\n clc\n adc #1\num1: sta q1\n sta q2\n ldy m2\n sec\n sbc m2\n bcs um2\n eor #$ff\n adc #1\num2: tax\n sec\n lda (q1),y\n sbc SQL,x\n sta mt\n lda (q2),y\n sbc SQH,x\n rts\n; signed m1 * signed m2 / 128\nsmul: lda m1\n eor m2\n sta sg2\n lda m2\n bpl sm1\n eor #$ff\n clc\n adc #1\n sta m2\nsm1: jsr umul\n asl mt\n rol\n ldy mt\n cpy #128\n adc #0\n bit sg2\n bpl sm2\n eor #$ff\n clc\n adc #1\nsm2: rts\n; ----------------- one frame, from angles to pixels\ncubefr: lda due\n bne cfr9\n lda rdy\n bne cubefr\n lda frm                  ; turn by the time that really passed\n sec\n sbc lastf\n tax\n clc\n adc lastf\n sta lastf\n cpx #8\n bcc cfa\n ldx #2\ncfa: inc an1\n inc a3f\n lda a3f\n and #3\n beq cfb\n dec an2\n lsr\n bcc cfb\n inc an3\ncfb: dex\n bne cfa\ncubegen: lda rbuf\n eor #1\n sta rbuf\n lda #1\n sta drawing\n jsr xform\n jsr faces\n jsr scan\n jsr paint\n sei\n lda #1\n sta rdy\n lda #0\n sta drawing\n cli\ncfr9: rts\n; rotation matrix: three columns, from sums of sines (no products needed for two axes)\nxform: lda #<VC3\n sta vp\n lda #>VC3\n sta vph\n lda an1\n clc\n adc an2\n tax                      ; a+b\n lda an2\n sec\n sbc an1\n tay                      ; b-a\n lda SN+64,y\n sec\n sbc SN+64,x\n sta MX+1\n lda SN,x\n sec\n sbc SN,y\n sta MZ+1\n lda an1\n sec\n sbc an2\n tay                      ; a-b\n lda SN,x\n sec\n sbc SN,y\n sta MX+2\n lda SN+64,y\n sec\n sbc SN+192,x\n sta MZ+2\n ldx an2\n lda SN+64,x\n sec\n sbc SN+192,x\n sta MX\n lda SN+128,x\n sec\n sbc SN,x\n sta MZ\n ldx an1\n lda SN+64,x\n sec\n sbc SN+192,x\n sta MY+1\n lda SN+128,x\n sec\n sbc SN,x\n sta MY+2\n lda #0\n sta MY\n ldx an3                  ; third axis: spin around the view direction\n lda SN+64,x\n sec\n sbc SN+192,x\n sta tx\n lda SN,x\n sec\n sbc SN+128,x\n sta nx\n ldx #2\nxf1: stx vi\n lda MX,x\n sta px\n lda MY,x\n sta y0\n lda px\n sta m1\n lda tx\n sta m2\n jsr smul\n sta y1\n lda y0\n sta m1\n lda nx\n sta m2\n jsr smul\n sta tt\n lda y1\n sec\n sbc tt\n ldx vi\n sta MX,x\n lda px\n sta m1\n lda nx\n sta m2\n jsr smul\n sta y1\n lda y0\n sta m1\n lda tx\n sta m2\n jsr smul\n clc\n adc y1\n ldx vi\n sta MY,x\n dex\n bpl xf1\n; eight corners = half of +-A +-B +-C, then perspective\n ldx #6\nvm1: lda #3               ; the opposite corner is the negative\n sta vi\nvm2: jsr corner\n ldy vi\n sta (vp),y\n eor #$ff\n clc\n adc #1\n pha\n tya\n eor #7\n tay\n pla\n sta (vp),y\n dec vi\n bpl vm2\n lda vp\n clc\n adc #8\n sta vp\n dex\n dex\n dex\n bpl vm1\n lda #7\n sta vi\nvt1: ldx vi\n lda VC3,x                ; z picks the perspective scale\n clc\n adc #128\n lsr\n tax\n lda KTT,x\n sta px\n lda KYT,x\n sta m2\n ldx vi\n lda VC3+8,x\n sta m1\n jsr umul\n asl mt\n adc #0\n bit m1\n bmi vt2\n clc\n adc #76\n bcc vt3\nvt2: eor #$ff\n sec\n adc #76\nvt3: ldy vi\n sta VY,y\n ldx vi\n lda VC3+16,x\n sta m1\n lda px\n sta m2\n jsr umul\n asl mt\n rol\n asl mt\n adc #0\n bit m1\n bmi vt4\n clc\n adc #96\n bcc vt5\nvt4: eor #$ff\n sec\n adc #96\nvt5: ldy vi\n sta VX,y\n dec vi\n bpl vt1\n rts\ncorner: lda vi            ; x = 0/3/6 for the x/y/z row; excess-128 arithmetic\n lsr\n sta y1\n lda MX,x\n bcs co1\n eor #$ff\n adc #1\nco1: clc\n adc #128\n sta y0\n lsr y1\n lda MX+1,x\n bcs co2\n eor #$ff\n adc #1\nco2: clc\n adc #128\n ldy #0\n clc\n adc y0\n bcc co3\n iny\nco3: sta y0\n lsr y1\n lda MX+2,x\n bcs co4\n eor #$ff\n adc #1\nco4: clc\n adc #128\n clc\n adc y0\n bcc co5\n iny\nco5: sty y1\n lsr y1\n ror\n clc\n adc #64\n rts\n; which faces look at us, and how much light do they get\nfaces: ldx #2\nfa1: txa\n asl\n tay\n lda #0\n sta SH,y\n sta SH+1,y\n lda MZ,x\n bmi fa3\n cmp #21                  ; perspective: must lean towards the eye\n bcc fa9\n jsr light\n jmp fa5\nfa3: cmp #$ec\n bcs fa9\n iny\n jsr light\n eor #$ff\n clc\n adc #1\nfa5: cmp #0\n bpl fa6\n lda #0\nfa6: lsr\n lsr\n lsr\n stx tt\n tax\n lda LVT,x\n ldx tt\n sta SH,y\nfa9: dex\n bpl fa1\n rts\nlight: lda MX,x           ; (x+y)/2 + 5z/8\n cmp #128\n ror\n sta tt\n lda MY,x\n cmp #128\n ror\n clc\n adc tt\n sta tt\n lda MZ,x\n cmp #128\n ror\n pha\n clc\n adc tt\n sta tt\n pla\n cmp #128\n ror\n cmp #128\n ror\n clc\n adc tt\n rts\n; walk all visible edges, note where they cross each row\nscan: lda #$ff\n ldx #37\nsn1: sta XS,x\n sta XS+38,x\n sta XS+76,x\n sta XS+114,x\n dex\n bpl sn1\n lda #11\n sta ei\nsn2: ldx ei\n ldy EFL,x\n lda SH,y\n sta sl\n ldy EFR,x\n lda SH,y\n sta sr\n cmp sl\n bne sn3                  ; hidden, or same shade on both sides\nsn9: dec ei\n bpl sn2\n rts\nsn3: ldy EV0,x\n lda EV1,x\n tax\n lda VY,x\n cmp VY,y\n bcs sn4\n stx tt                   ; always walk downwards\n tya\n tax\n ldy tt\n lda sl\n pha\n lda sr\n sta sl\n pla\n sta sr\nsn4: lda VY,y\n sta y0\n clc\n adc #1\n lsr\n lsr\n sta ro\n lda VY,x\n sec\n sbc y0\n sta y1                   ; dy\n lda VY,x\n clc\n adc #1\n lsr\n lsr\n sta rr\n cmp ro\n beq sn9\n lda VX,y\n sta xh\n lda VX,x\n ldx #0\n sec\n sbc xh\n bcs sn5\n eor #$ff\n adc #1\n dex\nsn5: stx sg\n sta dh                   ; |dx|\n lda ro\n asl\n asl\n adc #2\n sec\n sbc y0\n sta e4l                  ; quarter rows down to the first row centre\n lda dh                   ; slope = dx * 1024/dy , 8.8\n sta q1\n sta q2\n ldx y1\n ldy RCL,x\n sty m2\n lda RCH,x\n pha\n lda dh\n jsr um1\n sta dl\n pla\n sta m2\n lda dh\n jsr um1\n tay\n lda mt\n clc\n adc dl\n sta dl\n bcc sn6\n iny\nsn6: sty dh\n lda #128\n sta xl\n ldx e4l\n beq sn8\n lda dh\n lsr\n sta e4h\n lda dl\n ror\n lsr e4h\n ror\n sta e4l\nsn7: bit sg\n bmi sna\n lda xl\n clc\n adc e4l\n sta xl\n lda xh\n adc e4h\n sta xh\n jmp snb\nsna: lda xl\n sec\n sbc e4l\n sta xl\n lda xh\n sbc e4h\n sta xh\nsnb: dex\n bne sn7\nsn8: bit sg\n bpl snc\n lda #0\n sec\n sbc dl\n sta dl\n lda #0\n sbc dh\n sta dh\nsnc: ldx sr\n lda CST,x\n sta snr+1\n sta sir+1\n lda sl\n asl\n adc sl\n asl\n adc sr\n tax\n lda PBT,x\n sta snt+1\n sta sit+1\n ldx #<XS\n lda sl\n beq snd\n ldx #<XS+114\n lda sr\n bne inner\nsnd: stx snp+1\n stx snq+1\n stx sns+1\n ldy ro\n ldx xh\nsne: txa\nsnp: sta XS,y\nsnt: lda #0\nsnq: sta TS,y\nsnr: lda #0\nsns: sta RS,y\n lda xl\n clc\n adc dl\n sta xl\n txa\n adc dh\n tax\n iny\n cpy rr\n bne sne\n jmp sn9\ninner: ldy ro             ; edges between two lit faces: up to two per row, keep them sorted\nsni: lda XS+38,y\n cmp #$ff\n beq snj\n cmp xh\n bcc snk\n sta XS+76,y\n lda TS+38,y\n sta TS+76,y\n lda RS+38,y\n sta RS+76,y\nsnj: lda xh\n sta XS+38,y\nsit: lda #0\n sta TS+38,y\nsir: lda #0\n sta RS+38,y\n jmp snl\nsnk: lda xh\n sta XS+76,y\n lda sit+1\n sta TS+76,y\n lda sir+1\n sta RS+76,y\nsnl: lda xl\n clc\n adc dl\n sta xl\n lda xh\n adc dh\n sta xh\n iny\n cpy rr\n bne sni\n jmp sn9\n; paint 38 rows of 24 characters\npaint: ldx #0\n lda rbuf\n beq pab\n ldx #38\npab:\n txa\n clc\n adc #<OL\n sta po0+1\n sta po2+1\n sta po4+1\n txa\n clc\n adc #<OR\n sta po1+1\n sta po3+1\n lda po0+1\n sta olp\n lda po1+1\n sta orp\n lda #>OL\n sta olh\n lda #>OR\n sta orh\n lda rbuf\n asl\n asl\n sta grp\n lda #0\n sta ro\npa0: ldx grp              ; next group of ten rows shares one fill chain\n txa\n clc\n adc #>VC\n sta pj0+2\n sta pj1+2\n sta pj2+2\n sta pj3+2\n sta pj4+2\n sta pj5+2\n lda chb,x\n sta ps0+1\n sta ps1+1\n sta ps2+1\n sta ps3+1\n lda chh,x\n sta ps0+2\n sta ps1+2\n sta ps2+2\n sta ps3+2\n lda #0\npa1: sta rowx             ; carry clear here\n ldy ro\n lda XS,y\n cmp #$ff\n bne pz0\npo0: ldx OL,y             ; empty row: wipe what was there, if anything\n cpx #24\n beq pa3\npo1: lda OR,y\n stx sg\n sec\n sbc sg\n pha\n txa\n clc\n adc rowx\n tax\n lda #24\npo4: sta OL,y\n lda #0\n sta (orp),y\n pla\n tay\n lda ENT,y\n sta pj5+1\n lda #$20\npj5: jsr VC\npa3: jmp pa4\npz0: sta tt\n lsr\n lsr\n lsr\n sta sg\n clc\n adc rowx\n sta xt\npo2: ldx OL,y\n lda sg\n sta (olp),y\n stx sg\n sec\n sbc sg                   ; silhouette moved in: wipe only the gap\n beq pf0\n bcc pf0\n pha\n txa\n clc\n adc rowx\n tax\n pla\n tay\n lda ENT,y\n sta pj0+1\n lda #$20\npj0: jsr VC\n ldy ro\npf0: ldx xt\n lda RS+0,y\n sta cch\n lda tt\n and #7\n ora TS+0,y\n tay\n lda TRP,y\nps0: sta $8000,x\n inx\n ldy ro\n lda XS+38,y\n cmp #$ff\n beq pn1\n sta tt\n lsr\n lsr\n lsr\n clc\n adc rowx\n sta xt\n stx sg\n sec\n sbc sg\n beq pf1\n bcc pf1\n tay\n lda ENT,y\n sta pj1+1\n lda cch\npj1: jsr VC\n ldy ro\npf1: ldx xt\n lda RS+38,y\n sta cch\n lda tt\n and #7\n ora TS+38,y\n tay\n lda TRP,y\nps1: sta $8000,x\n inx\npn1:\n ldy ro\n lda XS+76,y\n cmp #$ff\n beq pn2\n sta tt\n lsr\n lsr\n lsr\n clc\n adc rowx\n sta xt\n stx sg\n sec\n sbc sg\n beq pf2\n bcc pf2\n tay\n lda ENT,y\n sta pj2+1\n lda cch\npj2: jsr VC\n ldy ro\npf2: ldx xt\n lda RS+76,y\n sta cch\n lda tt\n and #7\n ora TS+76,y\n tay\n lda TRP,y\nps2: sta $8000,x\n inx\npn2:\n ldy ro\n lda XS+114,y\n cmp #$ff\n beq pn3\n sta tt\n lsr\n lsr\n lsr\n clc\n adc rowx\n sta xt\n stx sg\n sec\n sbc sg\n beq pf3\n bcc pf3\n tay\n lda ENT,y\n sta pj3+1\n lda cch\npj3: jsr VC\n ldy ro\npf3: ldx xt\n lda RS+114,y\n sta cch\n lda tt\n and #7\n ora TS+114,y\n tay\n lda TRP,y\nps3: sta $8000,x\n inx\npn3:\n ldy ro\n txa\n sec\n sbc rowx\n sta sg\npo3: lda OR,y             ; old right end beyond the new one?\n pha\n lda sg\n sta (orp),y\n pla\n sec\n sbc sg\n beq pa4\n bcc pa4\n tay\n lda ENT,y\n sta pj4+1\n lda #$20\npj4: jsr VC\npa4: inc ro\n lda ro\n cmp #38\n beq pa9\n lda rowx\n clc\n adc #24\n cmp #240\n bcs pa5\n jmp pa1\npa5: inc grp\n jmp pa0\npa9: rts\nENT: .byte 72,69,66,63,60,57,54,51,48,45,42,39,36,33,30,27,24,21,18,15,12,9,6,3,0\n'
+    return re.sub(r'\{((?:crt|ptr|blank)\([^{}]*\)|FC-2)\}',lambda m:str(eval(m[1])),t)
 def capt():
     g=[CAP[p][0] for p in range(8)]; b=lambda n,v: f'{n}: .byte '+','.join(map(str,v))+'\n'
     reg=lambda w: 0x728 if w==24 else 0x800-6*w
-    d=[0x8000+reg(w)+w for w in g]
+    d=[0x8000+reg(w)+2*w for w in g]
     assert all(ma(reg(w))[0]==0x13 for w in g)
     return (b('gbl',[ma(reg(w))[1] for w in g])+b('gr1',[w//2 for w in g])+b('gr2',[41-(80-w)//4 for w in g])
       +b('gdl',[x&255 for x in d])+b('gdh',[x>>8 for x in d])+b('gn',[3*w for w in g])
@@ -273,7 +285,24 @@ cl1: sta $8000,x
  sta $8700,x
  inx
  bne cl1
-{crt(0,49)}{crt(3,15)}{crt(4,40)}{crt(5,5)}{crt(9,7)}{crt(6,25)}{crt(7,33)}{ptr(0)}
+ lda #$a5                ; an 8296 has separate ram at $8800, an 8096 mirrors the screen or has nothing there
+ sta $8800
+ ldx $8000
+ eor $8800
+ bne no96
+ cpx #32
+ bne no96
+ inc m8296
+ ldx #{FN-1}             ; its inverted chessboard rows are real rows on that page
+fl96: lda FLT+64,x
+ eor #$14
+ sta FLT+64,x
+ dex
+ bpl fl96
+no96: lda #32
+ sta $8000
+ sta $8800
+{crt(0,49)}{crt(3,15)}{crt(4,41)}{crt(5,0)}{crt(9,7)}{crt(6,25)}{crt(7,33)}{ptr(0)}
  lda #<irqrom
  sta $90
  lda #>irqrom
@@ -304,19 +333,18 @@ set2: lda $e840
 exact: lda $e840         ; walk one cycle earlier per frame until just before the vsync edge
  and #32
  bne edge
-{delay(16649-11,'ex')}
+{delay(FC-1-11,'ex')}
  jmp exact
-edge: lda #<3465
+edge: lda #<{T1A}
  sta $e844
- lda #>3465
+ lda #>{T1A}
  sta $e845
- lda #<16648
+ lda #<{FC-2}
  sta $e846
- lda #>16648
+ lda #>{FC-2}
  sta $e847
  lda #$c0
  sta $e84e
-{crt(7,13)}
  lda #1
  sta due
  jsr sched
@@ -345,7 +373,7 @@ irqrom: bit $e844
  beq irqn
  jmp cubirq
 irqn:
-{crt(9,31)}{crt(4,0)}{crt(5,24)}{crt(6,1)}
+{crt(4,NOEND)}{crt(6,2)}{crt(7,NOVS)}
  inc frm
  lda busy
  beq irq1
@@ -355,7 +383,7 @@ irq1: inc busy
 go: lda kbank
  sta $fff0
  jsr kgo
-{crt(9,7)}{crt(4,13)}{crt(5,5)}{crt(6,6)}
+{crt(9,7)}{crt(4,15)}{crt(6,6)}{crt(7,13)}
  cli
  jsr vgo
  jsr music
@@ -689,6 +717,13 @@ kv2: jmp vcgo
 ; ----------------- rolling chessboard, floor and ceiling
 ifl:
 {copy('FLR',FN*FW)}
+ lda m8296
+ beq if2
+ ldx #0
+if1:
+{invcopy()} inx
+ bne if1
+if2:
  lda #0
  sta d2
  sta cnt2
@@ -1068,10 +1103,11 @@ fh1: lda TWH,x
  sta CR
 fl1: lda TWL,x
  sta CD                  ; 34
-{delay(50-34,'kz')}
-{crt(5,0)}{crt(9,0)}     ; line -1: collapse the crtc frame to ONE scanline
-{delay(50-28,'ky')}
-fy2: ldy #0
+{delay(56,'kz')}
+{crt(9,0)}{crt(4,0)}     ; effect line 0, both counters 0: from now on a crtc frame is ONE scanline
+{delay(30,'ky')}
+fy2: ldy #0              ; line 1 repeats line 0
+ iny
  iny
 kl:
 idxp: ldx VT,y
@@ -1100,10 +1136,15 @@ kle:
 kkf: jmp k2w
 {sync('k2',D0+2)}
 {ptr(0)}
-{delay(26,'kw')}
-{crt(5,0)}{crt(9,1)}     ; two-line frames so that the 50% dither alternates
-{delay(20,'kv')}
- jsr KEF                 ; 159 lines of 50 cycles
+ lda #>k2r
+ pha
+ lda #<k2r
+ pha
+{delay(54,'kw')}
+{crt(9,1)}{crt(4,0)}     ; effect line 0: two-line frames so that the 50% dither alternates
+{delay(35,'kv')}
+ jmp KEF+32              ; 158 lines of 50 cycles, returns to k2r+1
+k2r: nop
  nop
 {blank()}
 {delay(14,'ku')}

@@ -24,8 +24,21 @@ You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after abo
 xpet -model 8096 -autostartprgmode 1 -autostart impossible.prg
 ```
 
-It has only been tested in VICE, not on a real 8096. It reprograms the video chip on every scanline, far outside
-its normal video timing, so try it on a real monitor at your own risk.
+It is developed in VICE. The first version was [tried on a real 8296](https://www.youtube.com/watch?v=a9rpyO2wbW4) and
+showed only part of each effect. This version is changed to fix that, but **has not been confirmed on real hardware
+yet**. It reprograms the video chip on every scanline, far outside its normal video timing, so try it on a real monitor
+at your own risk.
+
+### What went wrong on the real machine
+
+- **One-line effects:** the vertical adjust register was cleared while the adjust was running. VICE does not mind, but a
+  UM6845R-type chip then never resets its row counter: 136 of 160 lines are lost and there is a second vsync.
+- **Cube:** its 38-row frame passed the vsync row, so the monitor started a new picture halfway.
+- **Rows of `@`:** the 8296 uses scanline address line RA4 as a RAM address line, so rows taller than 16 lines show other
+  memory.
+- **Chessboard:** the 8296 cannot invert the picture through the start address, so the squares were missing.
+
+The rules that avoid all this are at the top of `build.py`.
 
 ## What you see
 
@@ -37,7 +50,7 @@ its normal video timing, so try it on a real monitor at your own risk.
 | **Real shaded 3D cube** | rotated, projected, lit and filled live: about 27 new images a second |
 | Spinning, squashing ball | precalculated into the extra 64K at the start |
 | Three-layer checkerboard flight | 640 pixels wide, 60 fps, streamed through the 8096 bank switch, with a moving goal |
-| Kefrens bars | one row of text, rewritten 159 times a frame, 50 cycles each |
+| Kefrens bars | one row of text, rewritten 158 times a frame, 50 cycles each |
 
 ### The cube
 
