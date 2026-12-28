@@ -1,4 +1,10 @@
-# IMPOSSIBLE/8096
+# IMPOSSIBLE/8096, version for the 8296 and real hardware
+
+**[⬇ Download impossible-8296.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/impossible-8296-beta1/impossible-8296.prg)** · beta, not yet
+confirmed on a real machine · [all versions](https://github.com/MateSteinforth/impossible-8096#download)
+
+This branch changes the demo so that it should run on a real CBM 8296. [What was done](#what-went-wrong-on-the-real-machine-and-what-was-done)
+is described below. In VICE it runs as both an 8096 and an 8296.
 
 A demo for the Commodore PET / CBM 8096: a 1 MHz 6502, no graphics chip, no bitmap, no custom font.
 Everything on screen is made of the letters in the character ROM.
@@ -21,22 +27,33 @@ drawn with ROM characters on the normal text screen. It is a new game with its o
 You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after about a minute.
 
 ```
-xpet -model 8096 -autostartprgmode 1 -autostart impossible.prg
+xpet -model 8296 -autostartprgmode 1 -autostart impossible-8296.prg
 ```
 
 It is developed in VICE. The first version was [tried on a real 8296](https://www.youtube.com/watch?v=a9rpyO2wbW4) and
 showed only part of each effect. This version is changed to fix that, but **has not been confirmed on real hardware
-yet**. It reprograms the video chip on every scanline, far outside its normal video timing, so try it on a real monitor
+yet**. In this branch the file is called `impossible.prg`. It reprograms the video chip on every scanline, far outside its normal video timing, so try it on a real monitor
 at your own risk.
 
-### What went wrong on the real machine
+### What went wrong on the real machine, and what was done
 
-- **One-line effects:** the vertical adjust register was cleared while the adjust was running. VICE does not mind, but a
-  UM6845R-type chip then never resets its row counter: 136 of 160 lines are lost and there is a second vsync.
-- **Cube:** its 38-row frame passed the vsync row, so the monitor started a new picture halfway.
-- **Rows of `@`:** the 8296 uses scanline address line RA4 as a RAM address line, so rows taller than 16 lines show other
-  memory.
-- **Chessboard:** the 8296 cannot invert the picture through the start address, so the squares were missing.
+| On the real 8296 | Cause | Fix |
+| --- | --- | --- |
+| Only a strip of the one-line effects | The vertical adjust register R5 was cleared while the adjust was running. VICE does not mind, but a UM6845R-type chip then never resets its row counter: 136 of 160 lines are lost and there is a second vsync. | R5 is always 0. R4 and R9 switch to one-line frames on effect line 0, while both counters are 0. |
+| Cube torn in two | Its 38-row frame passed the vsync row, so the monitor started a new picture halfway. | The vsync row is out of reach except in the caption frame. |
+| No captions under the cube | The start address changed during the first row, and a UM6845R reads it again on every scanline of that row. | It no longer changes there. |
+| Rows of `@` | The 8296 uses scanline address line RA4 as a RAM address line, so rows taller than 16 lines show other memory. | No row is taller than 8 lines. |
+| Chessboard without squares | The 8296 cannot invert the picture through the start address. | The demo detects an 8296 and puts inverted rows on a second screen page. |
+
+A frame is now 336 lines instead of 333, so the demo runs at 59.5 Hz instead of 60. The captions are one row lower, and
+the Kefrens bars rewrite their row 158 times instead of 159.
+
+The chip type is a conclusion from the video, not something read off the board. To check it, the register writes of
+both versions were replayed through a model of the UM6845R: the old one loses the same lines as in the video, the new
+one is clean for a full loop. It is also clean in a model of the HD6845S and in VICE.
+
+If you try it on a real machine, please [open an issue](https://github.com/MateSteinforth/impossible-8096/issues) and say how it went, if possible with the part number of
+the video chip (6545 or 6845).
 
 The rules that avoid all this are at the top of `build.py`.
 
