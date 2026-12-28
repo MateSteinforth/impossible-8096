@@ -7,6 +7,16 @@ Everything on screen is made of the letters in the character ROM.
 
 [![Six scenes from the demo](docs/scenes.png)](https://youtu.be/9MhxWg-Btx4)
 
+## Download
+
+Each version is one `.prg` file. Click to download it; you need nothing else from this page.
+
+| Version | Direct download | For |
+| --- | --- | --- |
+| **IMPOSSIBLE/8096** | [⬇ impossible-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/impossible-8096-1.0/impossible-8096.prg) | the VICE emulator, as in the video |
+| **IMPOSSIBLE for the 8296** (beta) | [⬇ impossible-8296.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/impossible-8296-beta1/impossible-8296.prg) | a real 8296, and the one to try first on any real machine; not yet confirmed on one. [What was changed](https://github.com/MateSteinforth/impossible-8096/tree/real-hardware#what-went-wrong-on-the-real-machine-and-what-was-done) |
+| **DOOM for the PET 8096** | [⬇ doom-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/doom-1.0/doom-8096.prg) | the VICE emulator, not tested on a real machine |
+
 ## Also here: DOOM for the PET 8096
 
 A playable Doom-style shooter for the same machine, with angled walls, stairs, windows, monsters, doors and a shotgun,
@@ -21,11 +31,12 @@ drawn with ROM characters on the normal text screen. It is a new game with its o
 You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after about a minute.
 
 ```
-xpet -model 8096 -autostartprgmode 1 -autostart impossible.prg
+xpet -model 8096 -autostartprgmode 1 -autostart impossible-8096.prg
 ```
 
-It has only been tested in VICE, not on a real 8096. It reprograms the video chip on every scanline, far outside
-its normal video timing, so try it on a real monitor at your own risk.
+Use this version in VICE. On [a real 8296](https://www.youtube.com/watch?v=a9rpyO2wbW4) it shows only part of each effect;
+the [version for the 8296](https://github.com/MateSteinforth/impossible-8096/tree/real-hardware) is meant to fix that. Both reprogram the video chip on
+every scanline, far outside its normal video timing, so try them on a real monitor at your own risk.
 
 ## What you see
 
