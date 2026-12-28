@@ -13,8 +13,7 @@ Each version is one `.prg` file. Click to download it; you need nothing else fro
 
 | Version | Direct download | For |
 | --- | --- | --- |
-| **IMPOSSIBLE/8096** | [⬇ impossible-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/impossible-8096-1.0/impossible-8096.prg) | the VICE emulator, as in the video |
-| **IMPOSSIBLE for the 8296** (beta) | [⬇ impossible-8296.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/impossible-8296-beta1/impossible-8296.prg) | a real 8296, and the one to try first on any real machine; not yet confirmed on one. [What was changed](https://github.com/MateSteinforth/impossible-8096/tree/real-hardware#what-went-wrong-on-the-real-machine-and-what-was-done) |
+| **IMPOSSIBLE/8096** | [⬇ impossible-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/impossible-8096-1.1/impossible-8096.prg) | the 8096 and 8296, real or in the VICE emulator. [Runs on a real 8096](https://imgur.com/a/yYzRL27); not yet confirmed on a real 8296 |
 | **DOOM for the PET 8096** | [⬇ doom-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/doom-1.0/doom-8096.prg) | the VICE emulator, not tested on a real machine |
 
 ## Also here: DOOM for the PET 8096
@@ -34,9 +33,35 @@ You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after abo
 xpet -model 8096 -autostartprgmode 1 -autostart impossible-8096.prg
 ```
 
-Use this version in VICE. On [a real 8296](https://www.youtube.com/watch?v=a9rpyO2wbW4) it shows only part of each effect;
-the [version for the 8296](https://github.com/MateSteinforth/impossible-8096/tree/real-hardware) is meant to fix that. Both reprogram the video chip on
-every scanline, far outside its normal video timing, so try them on a real monitor at your own risk.
+For an 8296, use `-model 8296`. The same file runs on both.
+
+It has been [filmed on a real CBM 8096](https://imgur.com/a/yYzRL27), where all the effects show. It reprograms the video chip on every scanline, far
+outside its normal video timing, so try it on a real monitor at your own risk.
+
+### What went wrong on the real machine, and what was done
+
+[Version 1.0](https://github.com/MateSteinforth/impossible-8096/releases/tag/impossible-8096-1.0) was made in VICE only. On [a real 8296](https://www.youtube.com/watch?v=a9rpyO2wbW4) it showed only part of each effect.
+Version 1.1 fixes these problems:
+
+| On the real 8296 | Cause | Fix |
+| --- | --- | --- |
+| Only a strip of the one-line effects | The vertical adjust register R5 was cleared while the adjust was running. VICE does not mind, but a UM6845R-type chip then never resets its row counter: 136 of 160 lines are lost and there is a second vsync. | R5 is always 0. R4 and R9 switch to one-line frames on effect line 0, while both counters are 0. |
+| Cube torn in two | Its 38-row frame passed the vsync row, so the monitor started a new picture halfway. | The vsync row is out of reach except in the caption frame. |
+| No captions under the cube | The start address changed during the first row, and a UM6845R reads it again on every scanline of that row. | It no longer changes there. |
+| Rows of `@` | The 8296 uses scanline address line RA4 as a RAM address line, so rows taller than 16 lines show other memory. | No row is taller than 8 lines. |
+| Chessboard without squares | The 8296 cannot invert the picture through the start address. | The demo detects an 8296 and puts inverted rows on a second screen page. |
+
+A frame is now 336 lines instead of 333, so the demo runs at 59.5 Hz instead of 60. The captions are one row lower, and
+the Kefrens bars rewrite their row 158 times instead of 159.
+
+The chip type is a conclusion from the video, not something read off the board. To check it, the register writes of
+both versions were replayed through a model of the UM6845R: the old one loses the same lines as in the video, the new
+one is clean for a full loop. It is also clean in a model of the HD6845S and in VICE.
+
+If you try it on a real machine, please [open an issue](https://github.com/MateSteinforth/impossible-8096/issues) and say how it went, if possible with the part number of
+the video chip (6545 or 6845).
+
+The rules that avoid all this are at the top of `build.py`.
 
 ## What you see
 
@@ -48,7 +73,7 @@ every scanline, far outside its normal video timing, so try them on a real monit
 | **Real shaded 3D cube** | rotated, projected, lit and filled live: about 27 new images a second |
 | Spinning, squashing ball | precalculated into the extra 64K at the start |
 | Three-layer checkerboard flight | 640 pixels wide, 60 fps, streamed through the 8096 bank switch, with a moving goal |
-| Kefrens bars | one row of text, rewritten 159 times a frame, 50 cycles each |
+| Kefrens bars | one row of text, rewritten 158 times a frame, 50 cycles each |
 
 ### The cube
 
