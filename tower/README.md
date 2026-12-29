@@ -3,6 +3,10 @@
 A rotating tower climber for the PET 8096, on the racing-the-beam display of the demo: 144 scanlines, each showing one of
 47 rows of characters. Jump from platform to platform up to floor 14, and over the monsters that circle the tower.
 
+**[▶ Watch the video on YouTube](https://youtu.be/5UswcwBmwF0)** (50 seconds, with sound, played by a bot in VICE)
+
+[![TOWER, a rotating tower climber](../docs/tower.png)](https://youtu.be/5UswcwBmwF0)
+
 ```
 python3 build.py          # writes tower.prg and tower.lbl
 xpet -model 8096 -autostartprgmode 1 -autostart tower.prg
