@@ -84,7 +84,7 @@ def body(u,v,flame):
     if .80<=m<1 and .06<v<.84-.35*(1-m): return 1            # winglets
     return None
 def ship(u,v,bank=0,flame=0,du=.055,dv=.075):
-    a=bank*.15
+    a=-bank*.15                                              # steering right drops the right wing
     def at(u,v): x,y=u,(v-.42)*.62; return body(x*math.cos(a)+y*math.sin(a),(-x*math.sin(a)+y*math.cos(a))/.62+.42,flame)
     q=at(u,v)
     if q is None and any(at(u+i*du,v+j*dv) is not None for i,j in ((1,0),(-1,0),(0,1),(0,-1))): return 0
