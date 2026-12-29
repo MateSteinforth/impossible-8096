@@ -33,6 +33,14 @@ A climbing game with monsters, three towers and a high score, 160 x 144 dots on 
 
 [![TOWER, a rotating tower climber](docs/tower.png)](https://youtu.be/5UswcwBmwF0)
 
+## Also here: SLIPSTREAM, an anti-gravity racer
+
+Three laps against three rivals, with curves, hills, boost pads and a shield, 160 x 96 dots on the same display. Tested in the VICE emulator only.
+
+**[▶ Watch the video on YouTube](https://youtu.be/eNZR5IM5SoI)** · **[⬇ slipstream.prg](https://github.com/MateSteinforth/impossible-8096/raw/slipstream/slipstream/slipstream.prg)** · **[How it works and source](slipstream/)**
+
+[![SLIPSTREAM, an anti-gravity racer](docs/slipstream.png)](https://youtu.be/eNZR5IM5SoI)
+
 ## Run it
 
 You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after about a minute.

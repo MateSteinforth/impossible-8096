@@ -3,6 +3,10 @@
 An anti-gravity racer for the PET 8096, on the racing-the-beam display of the demo: 96 scanlines, each showing one of 47 rows
 of characters. Three laps against three rivals, with curves, hills, boost pads and a shield.
 
+**[▶ Watch the video on YouTube](https://youtu.be/eNZR5IM5SoI)** (two minutes, with sound, played by a bot in VICE)
+
+[![SLIPSTREAM, an anti-gravity racer](../docs/slipstream.png)](https://youtu.be/eNZR5IM5SoI)
+
 ```
 python3 build.py          # writes slipstream.prg and slipstream.lbl
 xpet -model 8096 -autostartprgmode 1 -autostart slipstream.prg
