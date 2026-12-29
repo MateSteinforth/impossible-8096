@@ -11,10 +11,12 @@ Everything on screen is made of the letters in the character ROM.
 
 Each one is a single `.prg` file. Click to download it; you need nothing else from this page.
 
-| Demo | Direct download | For |
+| Demo or game | Direct download | For |
 | --- | --- | --- |
 | **IMPOSSIBLE/8096** | [⬇ impossible-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/impossible-8096-1.1/impossible-8096.prg) | a real 8096 ([see it running](https://imgur.com/a/yYzRL27)) and the VICE emulator |
 | **DOOM for the PET 8096** | [⬇ doom-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/doom-1.0/doom-8096.prg) | the VICE emulator, not tested on a real machine |
+| **SLIPSTREAM** | [⬇ slipstream.prg](https://github.com/MateSteinforth/impossible-8096/raw/slipstream/slipstream/slipstream.prg) | the VICE emulator, not tested on a real machine |
+| **TOWER** | [⬇ tower.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/tower/tower.prg) | the VICE emulator, not tested on a real machine |
 
 ## Also here: DOOM for the PET 8096
 
@@ -25,6 +27,23 @@ drawn with ROM characters on the normal text screen. It is a new game with its o
 
 [![Six scenes from DOOM for the PET 8096](docs/doom.png)](https://youtu.be/mahm3BY9gA4)
 
+## Also here: SLIPSTREAM, an anti-gravity racer
+
+Three laps against three rivals, with curves, hills, boost pads and a shield. Like the demo, it reprograms the video chip on every
+scanline, which gives a picture of 160 x 96 dots; the game runs at about 30 steps a second.
+
+**[▶ Watch the video on YouTube](https://youtu.be/eNZR5IM5SoI)** · **[Get the game and its source on the `slipstream` branch](https://github.com/MateSteinforth/impossible-8096/tree/slipstream/slipstream)**
+
+[![SLIPSTREAM, an anti-gravity racer](docs/slipstream.png)](https://youtu.be/eNZR5IM5SoI)
+
+## Also here: TOWER, a rotating tower climber
+
+Climb three rotating towers and jump over the monsters. It uses the same technique, with 160 x 144 dots.
+
+**[▶ Watch the video on YouTube](https://youtu.be/5UswcwBmwF0)** · **[Get the game and its source on the `tower` branch](https://github.com/MateSteinforth/impossible-8096/tree/tower/tower)**
+
+[![TOWER, a rotating tower climber](docs/tower.png)](https://youtu.be/5UswcwBmwF0)
+
 ## Run it
 
 You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after about a minute.
@@ -32,6 +51,8 @@ You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after abo
 ```
 xpet -model 8096 -autostartprgmode 1 -autostart impossible-8096.prg
 ```
+
+The games start the same way, with their own file name.
 
 It also [runs on a real CBM 8096](https://imgur.com/a/yYzRL27). It reprograms the video chip on every scanline, far outside its normal video
 timing, so try it on a real monitor at your own risk.
