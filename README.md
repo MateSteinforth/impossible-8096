@@ -25,6 +25,14 @@ drawn with ROM characters on the normal text screen. It is a new game with its o
 
 [![Six scenes from DOOM for the PET 8096](docs/doom.png)](https://youtu.be/mahm3BY9gA4)
 
+## Also here: TOWER, a rotating tower climber
+
+A climbing game with monsters, three towers and a high score, 160 x 144 dots on the demo's racing-the-beam display. Tested in the VICE emulator only.
+
+**[▶ Watch the video on YouTube](https://youtu.be/5UswcwBmwF0)** · **[⬇ tower.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/tower/tower.prg)** · **[How it works and source](tower/)**
+
+[![TOWER, a rotating tower climber](docs/tower.png)](https://youtu.be/5UswcwBmwF0)
+
 ## Run it
 
 You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after about a minute.
