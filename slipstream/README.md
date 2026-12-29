@@ -22,9 +22,9 @@ One game step every two frames: 29.8 a second. Measured in VICE:
 
 | | Cycles |
 | --- | --- |
-| Gap between two pictures | 11404 |
-| Changing the screen, most seen while racing (has to fit into one gap) | 10572 |
-| Left over per step after the game logic, least seen in any test | 355 |
+| Gap between two pictures | 11342 |
+| Changing the screen, most seen while racing (has to fit into one gap) | 10608 |
+| Left over per step after the game logic, least seen in a race | 589 |
 
 - Track: 34 rows, each for a fixed distance, so only the edges have to be redrawn.
 - Hills: only the scanline table changes, it picks which scanlines show which distance.
@@ -44,4 +44,5 @@ python3 test.py race 0    # a bot drives three laps; 0 = middle of the track, 1 
 The tests feed the controls in behind the keyboard scan, so the keys themselves are not covered. The fuzz test jumps along the track
 now and then; the first three steps after a jump redraw everything and are left out of its timing check.
 
-Not tested on a real machine. It reprograms the video chip on every scanline, so try it on a real monitor at your own risk.
+Not tested on a real machine. It follows the rules in `../build.py` that got the demo running on a real 8096, and its writes to the video
+chip give a steady picture in models of the UM6845R and HD6845S. It reprograms the video chip on every scanline, so try it on a real monitor at your own risk.

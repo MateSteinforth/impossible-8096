@@ -10,7 +10,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,os.path.dirna
 from asm6502 import assemble,delay
 CG=open('/Applications/vice-arm64-gtk3-3.10/VICE.app/Contents/Resources/share/vice/PET/characters-2.901447-10.bin','rb').read()[1024:]
 LINES=336; FC=LINES*50; NOVS=NOEND=100; E=96       # 112 lines lead-in, 96 picture, 128 status
-PA=1850+13*256               # irq A (line 1: crtc registers) -> irq B (picture)
+PA=1850+13*256-64               # irq A (line 1: crtc registers) -> irq B (picture)
 # ---- rows
 K=34; R_SK,R_ST,BLK=34,44,47; HUD=2048-160          # 34 track rows, 2 x 5 skyline, 2 stars
 def scr(r,c=0): return 0x8000+(HUD if r==BLK else r*40)+c
@@ -1604,7 +1604,8 @@ irqram: pha
 {crt(4,NOEND)}{crt(6,2)}{crt(7,NOVS)}{latch(FC-PA-2)} inc half
  jmp irqx
 irqb:
-{latch(PA-2)} dec half
+{crt(4,13)}{latch(PA-2)}      ; R4: the lead-in ends after row 13, has to be there before that row begins
+ dec half
  jsr k1w
 {crt(9,7)}{crt(4,15)}{crt(6,4)}{crt(7,13)} inc frm
 irqx: pla
@@ -1628,7 +1629,7 @@ k1w: lda $e845
  sta k1b+1
 k1b: bcs *+2
  .byte $c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c9,$c5,$ea
-{crt(4,13)}{delay(325+64*50-13*256,'k1d')}
+{delay(12+325+64*50-13*256,'k1d')}
  ldy #0
 fi1: ldx VT0,y             ; lead-in frame, line -2: address of picture line 0
  lda #12
