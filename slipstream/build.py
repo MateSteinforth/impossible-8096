@@ -27,6 +27,7 @@ LN=[2]*26+[1]*8; assert len(LN)==K and sum(LN)==60          # scanlines of a row
 YB=[sum(LN[:k]) for k in range(K+1)]                        # lines below the top of row k-1
 D=[60-(YB[k]+LN[k]/2)+.5 for k in range(K)]                 # lines below the horizon
 W=[max(4,round(84*d/60)) for d in D]; Z=[1.5*60/d for d in D]
+W2=[max(8,round(168*d/60)) for d in D]                       # half width in half dots, for the edges
 KC=6; SHK=range(1,11); SHC=15                               # first row that bends; rows and first cell of our ship
 KB=max(k for k in range(K) if D[k]>12)+1                    # bands only up to here, further away they would flicker
 KM=24                                                       # centre marks up to here
@@ -47,6 +48,23 @@ def edger(k,x,part=0):
     for i in range(4):
         p=48+c*4+i; q.append(0 if p>x else 1 if p>x-t else grey(k,i))
     return fat(q)
+# the same edges half a dot (one pixel of 640) further right, as far as the rom has the patterns: the outline is always exact,
+# the border towards the grey track may be a pixel or two off
+def near(px,n):
+    """rom pattern with the first n pixels right and the others as close as possible"""
+    b=sum(v<<(7-i) for i,v in enumerate(px)); m=0xff00>>n&255
+    return row0[min((bin(v^b).count('1'),v) for v in row0 if not (v^b)&m)[1]]
+def edgelh(k,x):
+    if x>=208: return BLACK
+    t=(8,4,2)[cls(k)]; o=96+CELL[x]*8; e=2*x+1
+    return near([0 if o+i<e else 1 if o+i<e+t else grey(k,i>>1) for i in range(8)],max(0,e-o+1))
+def edgerh(k,x):
+    if x<47: return BLACK
+    t=(8,4,2)[cls(k)]; o=96+CELH[x]*8; e=2*x+2
+    px=[0 if o+i>e else 1 if o+i>e-t else grey(k,i>>1) for i in range(8)]; m=sum(1<<(7-i) for i in range(8) if o+i>=e)
+    b=sum(v<<(7-i) for i,v in enumerate(px)); return row0[min((bin(v^b).count('1'),v) for v in row0 if not (v^b)&m)[1]]
+CELH=[CELL[min(255,x+1)] for x in range(256)]
+KH=12                                                       # up to here the camera counts in half dots, too
 # ---- the track: one lap = 256 segments. curve and hill, smoothed, then per pair of rows
 def profile(parts):
     o=[]
@@ -60,18 +78,24 @@ PAD=[0]*256
 for at,side in ((14,2),(50,1),(76,3),(104,2),(142,1),(150,3),(188,3),(216,1),(240,2)): PAD[at]=PAD[at+1]=side
 PO=[round(.3*w) for w in W]; PW=[max(1,round(.3*w/4)) for w in W]
 def view(seg,cam):
-    """the same sums as the 6502 does: centre x and hill offset of every row"""
-    x=y=dx=dy=0; X=[];Y=[]
+    """the same sums as the 6502 does: centre x, hill offset and half dot of every row"""
+    x=y=dx=dy=0; X=[];Y=[];H=[]
     for k in range(K):
         if k>=KC:
             if (k-KC)%2==0: dx=(dx+round(CURVE[(seg+ZS[k])&255]))&65535; dy=(dy+round(2*HILL[(seg+ZS[k])&255]))&65535
             x=(x+dx)&65535; y=(y+(dy if (k-KC)%2==0 else 0))&65535
-        X.append(((x>>8)+CAM[k*128+cam])&255); Y.append((y>>8)-256 if y>>15 else y>>8)
-    return X,Y
-CAM=[(128+round(-(c-64)/64*.55*W[k]))&255 for k in range(K) for c in range(128)]
+        q=(x+CAM[k*128+cam]*256+(CAMF[k*128+cam] if k<KH else 0))&65535; X.append(q>>8); H.append(q>>7&1); Y.append((y>>8)-256 if y>>15 else y>>8)
+    return X,Y,H
+def edges(k,x,h):
+    a,b=2*x+h-W2[k],2*x+h+W2[k]; return max(0,a>>1),min(255,b>>1),a&1
+CAM=[];CAMF=[]
+for k in range(K):
+    for c in range(128):
+        h=round(2*(128-(c-64)/64*.55*W[k])) if k<KH else 2*(128+round(-(c-64)/64*.55*W[k])); CAM.append(h>>1&255); CAMF.append((h&1)<<7)
+CAMF=CAMF[:KH*128]
 for s_ in range(256):            # nothing may leave its number range
     for cam in (0,64,127):
-        X,Y=view(s_,cam); assert all(20<x<236 for x in X),(s_,cam,min(X),max(X)); assert all(-24<=y<=28 for y in Y),(s_,min(Y),max(Y))
+        X,Y,_=view(s_,cam); assert all(20<x<236 for x in X),(s_,cam,min(X),max(X)); assert all(-24<=y<=28 for y in Y),(s_,min(Y),max(Y))
 # ---- ships, seen from behind. u -1..1, v 0 (bottom) .. 1 (top); returns None, 0, 1 or 2 (dark)
 def body(u,v,flame):
     m=abs(u)
@@ -141,7 +165,7 @@ MSG=[H2,'  SLIPSTREAM  .  PRESS SPACE TO RACE    ','       3    HOLD SPACE FOR T
 L1=0x8000+HUD+80; L2=L1+40
 VM=224; OMAX=80               # cells for two rivals together
 def s16(v): return round(v)&65535
-data=dict(CAM=CAM,CELL=CELL,CVL=[s16(c)&255 for c in CURVE],CVH=[s16(c)>>8 for c in CURVE],HLL=[s16(2*c)&255 for c in HILL],HLH=[s16(2*c)>>8 for c in HILL],
+data=dict(CAM=CAM,CAMF=CAMF,CELL=CELL,CELH=CELH,CVL=[s16(c)&255 for c in CURVE],CVH=[s16(c)>>8 for c in CURVE],HLL=[s16(2*c)&255 for c in HILL],HLH=[s16(2*c)>>8 for c in HILL],
   PADT=PAD,CFG=[round(c*.24)&255 for c in CURVE],INVT=[64 if i<64 else 0 for i in range(256)],
   LATT=[round(64+34*math.sin(i*2*math.pi/256)) for i in range(256)],KZ=KZ,FRAMES=FRAMES,SKY=SKY,OPD=OPD,
   TWH=[ma(scr(r)-0x8000)[0] for r in range(48)]+[0]*16+[ma(scr(r)-0x8000)[0]^(16 if r<K else 0) for r in range(48)]+[0]*16,
@@ -149,18 +173,21 @@ data=dict(CAM=CAM,CELL=CELL,CVL=[s16(c)&255 for c in CURVE],CVH=[s16(c)>>8 for c
   ROL=[scr(k)&255 for k in range(K)],ROH=[scr(k)>>8 for k in range(K)],GRY=[GREY[k&1] for k in range(K)],
   OCW=[OPW.get(k,0) for k in range(K)],OCN=[OPN.get(k,0) for k in range(K)],OHWT=OHW,CML=[(k*128)&255 for k in range(K)],CMH=[k*128>>8 for k in range(K)],
   OAL=[OPA.get(k,0)&255 for k in range(K)],OAH=[OPA.get(k,0)>>8 for k in range(K)],OSZ=[OPW.get(k,0)*OPN.get(k,0) for k in range(K)],
-  M10=[i*10 for i in range(11)],SCH=[fat([j==s_ for j in range(4)]) for s_ in range(4)])
+  M10=[i*10 for i in range(11)],SCH=[row0[0x80>>i] for i in (0,2,4,6,1,3,5,7)])        # stars: one pixel; whole dots, half dots
+for t in ('CVL','CVH','HLL','HLH','PADT'): data[t]=data[t]*2             # twice, so that segment + distance needs no sum
 for cl in range(3):
     for d in (0,1):
         k=next(k for k in range(K) if cls(k)==cl and k&1==d)
         data[f'EL{cl}{d}']=[edgel(k,x) for x in range(256)]; data[f'ER{cl}{d}']=[edger(k,x) for x in range(256)]
+        data[f'ELH{cl}{d}']=[edgelh(k,x) for x in range(256)]; data[f'ERH{cl}{d}']=[edgerh(k,x) for x in range(256)]
+        if cl==0: data[f'FRH{d}']=[edger(k,min(255,x+1),1) for x in range(256)]
         if cl==0: data[f'FL{d}']=[edgel(k,x,1) for x in range(256)]; data[f'FR{d}']=[edger(k,x,1) for x in range(256)]
 for d in (0,1): data[f'DC{d}']=[fat([(i==s_ or i==s_+1) or grey(d,i) for i in range(4)]) for s_ in range(4)]
 KEYS=[(4,1,1),(2,1,2),(3,0,4),(3,1,8),(8,2,1),(0,4,1),(5,7,4),(3,7,8),(7,7,2),(7,4,1),(8,2,64),(7,4,64)]
 data.update(KROW=[k[0] for k in KEYS],KBIT=[1<<k[1] for k in KEYS],KACT=[k[2] for k in KEYS])
-PAGED=['CELL','CVL','HLL','HLH','CFG','PADT','CVH','INVT','LATT','KZ','TWH','TWL']
+PAGED=['CELL','CELH','CVL','HLL','HLH','CFG','PADT','CVH','INVT','LATT','KZ','TWH','TWL']
 # ---- big tables live in the extra 64K at $9000.., packed in the file and unpacked once at the start
-BANK=['CAM']+[k for k in data if k[:2] in('EL','ER','FL','FR') and len(data[k])==256]+['OPD','SKY','FRAMES']; blob=b''; BADR={}
+BANK=['CAM','CAMF']+[k for k in data if k[:2] in('EL','ER','FL','FR') and len(data[k])==256]+['OPD','SKY','FRAMES']; blob=b''; BADR={}
 for k in BANK: BADR[k]=0x9000+len(blob); blob+=bytes(data[k])
 assert 0x9000+len(blob)<0xe000
 def pack(b):
@@ -183,7 +210,7 @@ def pack(b):
 data['PACKED']=pack(blob)
 zp='''frm half sfrm late torn cur vpl vph kn inj knp rem remh t0 t0h dc dch dmx dmxh fre freh fmn fmnh warm stp
 posf pos seg lap v boost cam camf cv cvh ph dxl dxh xl xh dyl dyh yl yh t top sku skl skh sks skt skc st tim shld bank bfr sfx inv
-tmp tmp2 p1 p1h p2 p2h n i5 cw kk shf tacc p3 p3h mi place oc ocs won dl dh dt hit beep best1 best2 best3 lt1 lt2 lt3 sdirty eng'''.split()
+tmp tmp2 p1 p1h p2 p2h n i5 cw kk shf tacc p3 p3h mi place oc ocs won dl dh dt hit beep best1 best2 best3 lt1 lt2 lt3 sdirty eng hb skf sktf'''.split()
 syms={z:2+i for i,z in enumerate(zp)}; assert 2+len(zp)<0x90 and len(set(zp))==len(zp)
 ram=0x7a00
 for n_,l_ in [(a,K) for a in 'NL CL NR CRR FLC FRC NC CC NW OLL ORR OC OW XC INV YO'.split()]+[('OP',4),('OS',4),('OG',4),('OV',4),('OZL',4),('OZH',4),('OZT',4),
@@ -213,20 +240,28 @@ def calcrow(k):
     s=''; c,d=cls(k),k&1
     if k>=KC:
         if (k-KC)%2==0:
-            s+=f' lda seg\n clc\n adc #{ZS[k]}\n tay\n'
-            for t,a in (('CV','dx'),('HL','dy')): s+=f' lda {t}L,y\n clc\n adc {a}l\n sta {a}l\n lda {t}H,y\n adc {a}h\n sta {a}h\n'
+            s+=' ldy seg\n'
+            for t,a in (('CV','dx'),('HL','dy')): s+=f' lda {t}L+{ZS[k]},y\n clc\n adc {a}l\n sta {a}l\n lda {t}H+{ZS[k]},y\n adc {a}h\n sta {a}h\n'
         if (k-KC)%2==0: s+=' lda yl\n clc\n adc dyl\n sta yl\n lda yh\n adc dyh\n sta yh\n'+f' sta YO+{k}\n sta YO+{k+1}\n'
-        s+=' lda xl\n clc\n adc dxl\n sta xl\n lda xh\n adc dxh\n sta xh\n clc\n'+f' adc CAM+{k*128},x\n'
+        s+=' lda xl\n clc\n adc dxl\n sta xl\n lda xh\n adc dxh\n sta xh\n'+(f' lda xl\n clc\n adc CAMF+{k*128},x\n sta hb\n lda xh\n' if k<KH else ' clc\n')+f' adc CAM+{k*128},x\n'
     else: s+=f' lda CAM+{k*128},x\n'
     s+=f' sta XC+{k}\n sta t\n'
-    s+=f' sec\n sbc #{W[k]}\n bcs *+4\n lda #0\n tay\n lda CELL,y\n sta NL+{k}\n lda EL{c}{d},y\n sta CL+{k}\n'+(f' lda FL{d},y\n sta FLC+{k}\n' if c==0 else '')
-    s+=f' lda t\n clc\n adc #{W[k]}\n bcc *+4\n lda #255\n tay\n'
-    if k>=14: s+=f' cpy #48\n bcs cb{k}\n lda #{BLACK}\n sta CL+{k}\ncb{k}:\n'
-    s+=f' lda CELL,y\n sta NR+{k}\n lda ER{c}{d},y\n sta CRR+{k}\n'+(f' lda FR{d},y\n sta FRC+{k}\n' if c==0 else '')
+    # with an odd width both edges are on a half dot when the centre is not, so one branch is enough for the two
+    w,o=W2[k]>>1,W2[k]&1
+    s+=(f' ldy CAMF+{k*128},x\n' if k<KC else ' bit hb\n' if k<KH else ' bit xl\n')+f' {"bpl" if o else "bmi"} hh_{k}\n'
+    for h in (0,1):          # edges on a whole dot, or half a dot further
+        H='H' if h else ''
+        if h: s+=f' jmp hx_{k}\nhh_{k}:\n'
+        s+=f' sec\n sbc #{w+(o and h)}\n bcs *+4\n lda #0\n tay\n'
+        s+=f' lda CELL,y\n sta NL+{k}\n lda EL{H}{c}{d},y\n sta CL+{k}\n'+(f' lda FL{d},y\n sta FLC+{k}\n' if c==0 else '')
+        s+=f' lda t\n clc\n adc #{w+(o and not h)}\n bcc *+4\n lda #255\n tay\n'
+        if k>=14: s+=f' cpy #48\n bcs cb{h}_{k}\n lda #{BLACK}\n sta CL+{k}\ncb{h}_{k}:\n'
+        s+=f' lda {"CELH" if h else "CELL"},y\n sta NR+{k}\n lda ER{H}{c}{d},y\n sta CRR+{k}\n'+(f' lda FR{H}{d},y\n sta FRC+{k}\n' if c==0 else '')
+    s+=f'hx_{k}:\n'
     if k<KM:
         s+=f' lda ph\n clc\n adc #{round(Z[k]*128)&255}\n tay\n'
         if SHK[-1]<k<KB: s+=f' lda INVT,y\n sta INV+{k}\n'
-        s+=f' sty tmp\n lda seg\n clc\n adc #{ZS[k]}\n tay\n lda PADT,y\n beq cd{k}\n cmp #2\n beq cp{k}\n lda t\n bcs cr{k}\n sbc #{PO[k]-1}\n jmp cq{k}\ncp{k}: lda t\n jmp cq{k}\ncr{k}: clc\n adc #{PO[k]}\n'
+        s+=f' sty tmp\n ldy seg\n lda PADT+{ZS[k]},y\n beq cd{k}\n cmp #2\n beq cp{k}\n lda t\n bcs cr{k}\n sbc #{PO[k]-1}\n jmp cq{k}\ncp{k}: lda t\n jmp cq{k}\ncr{k}: clc\n adc #{PO[k]}\n'
         s+=f'cq{k}: sec\n sbc #{PW[k]*2}\n cmp #48\n bcc cn{k}\n cmp #{208-PW[k]*4}\n bcs cn{k}\n tay\n lda CELL,y\n sta NC+{k}\n lda #{PW[k]}\n sta NW+{k}\n lda tmp\n and #32\n beq cw_{k}\n lda #{BLACK}\n .byte $2c\ncw_{k}: lda #{WHITE}\n sta CC+{k}\n'+(f' lda #0\n sta INV+{k}\n' if SHK[-1]<k<KB else '')+f' jmp cz{k}\n'
         s+=f'cn{k}: lda #0\n sta NW+{k}\n beq cz{k}\ncd{k}: bit tmp\n bpl cn{k}\n ldy t\n lda CELL,y\n sta NC+{k}\n lda #1\n sta NW+{k}\n tya\n and #3\n tay\n lda DC{d},y\ncy{k}: sta CC+{k}\ncz{k}:\n'
     return s
@@ -592,14 +627,24 @@ lk2: dex
 ; skyline and stars turn with the curves
  lda sks
  bne vk5
+ lda skl
+ and #128
+ sta tmp
  lda skh
  cmp sku
- beq vk9
+ beq vk6
  sta skt
+ ldy tmp
+ sty sktf
  ldy #0
  jsr skycop
  inc sks
  bne vk9
+vk6: lda tmp               ; only half a dot: the stars show it, the skyline does not
+ cmp skf
+ beq vk9
+ sta skf
+ jmp vk7
 vk5: ldy #8
  jsr skycop
  lda #0
@@ -609,11 +654,15 @@ vk5: ldy #8
  sta skc
  lda skt
  sta sku
- lda #1
+ lda sktf
+ sta skf
+vk7: lda #1
  sta sdirty
  ldx #9
-vk1: lda SX,x
- sec
+vk1: lda skf
+ eor #128
+ asl                      ; carry = no half dot
+ lda SX,x
  sbc sku
  sta tmp
  lsr
@@ -623,7 +672,10 @@ vk1: lda SX,x
  sta SCN,x
  lda tmp
  and #3
- tay
+ bit skf
+ bpl vk4
+ ora #4
+vk4: tay
  lda SCH,y
  bne vk3
 vk2: lda #39

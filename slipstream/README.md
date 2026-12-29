@@ -27,10 +27,12 @@ One game step every two frames: 29.8 a second. Measured in VICE:
 | | Cycles |
 | --- | --- |
 | Gap between two pictures | 11342 |
-| Changing the screen, most seen while racing (has to fit into one gap) | 10608 |
-| Left over per step after the game logic, least seen in a race | 589 |
+| Changing the screen, most seen while racing (has to fit into one gap) | 10606 |
+| Left over per step after the game logic, least seen in a race | 445 |
 
 - Track: 34 rows, each for a fixed distance, so only the edges have to be redrawn.
+- Road edges and stars are placed to half a dot, one pixel of the 640 across a full PET line. The ROM has a character for every
+  position of the outline; the border towards the grey track may be a pixel or two off. Everything else uses the 160 dots.
 - Hills: only the scanline table changes, it picks which scanlines show which distance.
 - Rushing bands: whole scanlines inverted by address line 12 of the video chip. The dithered track is its own inverse and stays grey.
   An 8296 does not invert them, so the bands are missing there.

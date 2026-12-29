@@ -15,13 +15,13 @@ def picture():
     word=b''.join(d[y*w+190:y*w+216] for y in range(214,224)); ref[:]=ref or [word]
     assert any(word) and word==ref[0],'the picture moved'
 def model():
-    seg,pos,cam,blink=p['seg'],p['pos'],p['cam'],p['inv']&2; X,Y=B.view(seg,cam); ph=(seg<<7&255)|pos>>1
-    rows=[]; inv=[0]*B.K; sat=lambda v:max(0,min(255,v))
+    seg,pos,cam,blink=p['seg'],p['pos'],p['cam'],p['inv']&2; X,Y,H=B.view(seg,cam); skf=p['skf']>>7; ph=(seg<<7&255)|pos>>1
+    rows=[]; inv=[0]*B.K
     for k in range(B.K):
-        g=B.GREY[k&1]; l,r=sat(X[k]-B.W[k]),sat(X[k]+B.W[k]); cl,cr=B.CELL[l],B.CELL[r]; near=B.cls(k)==0
-        row=[B.BLACK if c<cl or c>cr else g for c in range(40)]; row[cr]=B.edger(k,r)
-        if near: row[cr-1]=B.edger(k,r,1)
-        row[cl]=B.BLACK if k>=14 and r<48 else B.edgel(k,l)
+        g=B.GREY[k&1]; l,r,H[k]=B.edges(k,X[k],H[k]); cl,cr=B.CELL[l],(B.CELH if H[k] else B.CELL)[r]; near=B.cls(k)==0
+        row=[B.BLACK if c<cl or c>cr else g for c in range(40)]; row[cr]=(B.edgerh if H[k] else B.edger)(k,r)
+        if near: row[cr-1]=B.edger(k,min(255,r+H[k]),1)
+        row[cl]=B.BLACK if k>=14 and r<48 else (B.edgelh if H[k] else B.edgel)(k,l)
         if near: row[cl+1]=B.edgel(k,l,1)
         if k<B.KM:
             z=(ph+round(B.Z[k]*128))&255; pad=B.PAD[(seg+B.ZS[k])&255]
@@ -54,8 +54,8 @@ def model():
         top=min(top,t)
     sk=p['sku']; sr=[[B.SKY[((sk&3)*5+r)*104+(sk>>2)+c] for c in range(40)] for r in range(5)]; st=[[32]*40,[32]*40]
     for i,x in enumerate(B.SX):
-        x=(x-sk)&255
-        if x>>2<39: st[i//5][x>>2]=B.data['SCH'][x&3]
+        x=(x-sk-skf)&255
+        if x>>2<39: st[i//5][x>>2]=B.data['SCH'][(x&3)+4*skf]
     pic=[]
     for y in range(B.E):
         if lines[y]: k,v=lines[y]; pic.append((rows[k],v))
