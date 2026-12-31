@@ -16,7 +16,7 @@ Each one is a single `.prg` file. Click to download it; you need nothing else fr
 | **IMPOSSIBLE/8096** | [⬇ impossible-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/impossible-8096-1.1/impossible-8096.prg) | a real 8096 ([see it running](https://imgur.com/a/yYzRL27)) and the VICE emulator |
 | **DOOM for the PET 8096** | [⬇ doom-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/doom-1.0/doom-8096.prg) | the VICE emulator, not tested on a real machine |
 | **SLIPSTREAM** | [⬇ slipstream.prg](https://github.com/MateSteinforth/impossible-8096/raw/slipstream/slipstream/slipstream.prg) | the VICE emulator, not tested on a real machine |
-| **TOWER** for 32K and up | [⬇ tower.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/universal/tower.prg) | 3032, 4032, 8032, 8096, 8296 in the VICE emulator, not tested on a real machine |
+| **TOWER** for 32K and up | [⬇ tower.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/universal/tower.prg) | 3032, 4032, 8032, 8096, 8296, SuperPET in the VICE emulator, not tested on a real machine |
 | **TOWER** for 8K and 16K | [⬇ tower8k.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/small/tower8k.prg) | 2001, 3008, 3016, 4016 in the VICE emulator, not tested on a real machine |
 
 ## Also here: DOOM for the PET 8096
@@ -37,10 +37,10 @@ scanline, which gives a picture of 160 x 96 dots; the game runs at about 30 step
 
 [![SLIPSTREAM, an anti-gravity racer](docs/slipstream.png)](https://youtu.be/eNZR5IM5SoI)
 
-## Also here: TOWER, for nearly every PET
+## Also here: TOWER, for every PET from 8K up
 
-Climb three rotating towers and jump over the monsters. The other programs here need an 8096; this one goes back to the PET 2001 with 8K
-and works at 50 and 60 Hz.
+Climb three rotating towers and jump over the monsters. The other programs here need an 8096; this one runs on every PET from the 2001 with
+8K to the 8296, at 50 and 60 Hz. (One exception: the rare 8016, with 80 columns but only 16K.)
 
 **[▶ Watch it on three different PETs on YouTube](https://youtu.be/NXzVVTIuqw0)** (1:40, with sound) · **[Get the game and its source on the `tower` branch](https://github.com/MateSteinforth/impossible-8096/tree/tower/universal)**
 
@@ -48,7 +48,7 @@ and works at 50 and 60 Hz.
 
 | PET | Picture | Steps a second at 60 Hz | Source |
 | --- | --- | --- | --- |
-| 8032, 8096, 8296 | the video chip is reprogrammed on every scanline: 160 x 144 dots, shading, turning stars, water | 30 | [tower](https://github.com/MateSteinforth/impossible-8096/tree/tower/tower) |
+| 8032, 8096, 8296, SuperPET | the video chip is reprogrammed on every scanline: 160 x 144 dots, shading, turning stars, water | 30 | [tower](https://github.com/MateSteinforth/impossible-8096/tree/tower/tower) |
 | 3032, 4032, 2001 with 32K | whole characters, and a hero in full resolution who is raced against the beam | 60 | [petscii](https://github.com/MateSteinforth/impossible-8096/tree/tower/petscii) |
 | 2001, 3008, 3016, 4016 | the same picture in a 6K program | 30 | [small](https://github.com/MateSteinforth/impossible-8096/tree/tower/small) |
 
