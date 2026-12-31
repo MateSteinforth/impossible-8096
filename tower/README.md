@@ -3,6 +3,9 @@
 A rotating tower climber for the PET 8096, on the racing-the-beam display of the demo: 144 scanlines, each showing one of
 47 rows of characters. Jump from platform to platform up to floor 14, and over the monsters that circle the tower.
 
+This branch has an earlier copy of the game, for 80-column PETs only. The current one, with versions for every PET from the 2001 with 4K up,
+is on the [`tower` branch](https://github.com/MateSteinforth/impossible-8096/tree/tower/universal).
+
 **[▶ Watch the video on YouTube](https://youtu.be/5UswcwBmwF0)** (50 seconds, with sound, played by a bot in VICE)
 
 [![TOWER, a rotating tower climber](../docs/tower.png)](https://youtu.be/5UswcwBmwF0)
