@@ -1,5 +1,9 @@
 # TOWER for 8K and 16K PETs
 
+**[▶ Watch it on three different PETs on YouTube](https://youtu.be/NXzVVTIuqw0)** (1:40, with sound, played by a bot in VICE)
+
+[![TOWER on a PET 2001, a CBM 3032 and a CBM 8032](../docs/tower-pets.png)](https://youtu.be/NXzVVTIuqw0)
+
 `tower8k.prg` is the [PETSCII tower](../petscii/) in 6K, for 40-column PETs with 8K or 16K: 2001, 3008, 3016, 4016; with or without
 a CRTC, 50 or 60 Hz. Same towers, monsters and rules, and the same hero raced against the beam. It moves on every second
 picture (30 steps a second, 25 at 50 Hz), because it works the picture out from small tables.

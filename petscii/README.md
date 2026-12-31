@@ -1,5 +1,9 @@
 # PETSCII tower
 
+**[▶ Watch it on three different PETs on YouTube](https://youtu.be/NXzVVTIuqw0)** (1:40, with sound, played by a bot in VICE)
+
+[![TOWER on a PET 2001, a CBM 3032 and a CBM 8032](../docs/tower-pets.png)](https://youtu.be/NXzVVTIuqw0)
+
 The tower for 40-column PETs with 32K, with or without a CRTC, 50 or 60 Hz. To play, take [`tower.prg`](../universal/), which
 contains it; for 8K and 16K there is a [small version](../small/). Everything is made of whole characters, except the
 hero, who is raced against the beam.

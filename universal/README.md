@@ -1,5 +1,9 @@
 # TOWER for every PET with 32K or more
 
+**[▶ Watch it on three different PETs on YouTube](https://youtu.be/NXzVVTIuqw0)** (1:40, with sound, played by a bot in VICE)
+
+[![TOWER on a PET 2001, a CBM 3032 and a CBM 8032](../docs/tower-pets.png)](https://youtu.be/NXzVVTIuqw0)
+
 `tower.prg` holds two games, looks which PET it is on and unpacks the right one:
 
 | Machine | Game |
