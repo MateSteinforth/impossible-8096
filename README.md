@@ -17,7 +17,8 @@ Each one is a single `.prg` file. Click to download it; you need nothing else fr
 | **DOOM for the PET 8096** | [⬇ doom-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/doom-1.0/doom-8096.prg) | the VICE emulator, not tested on a real machine |
 | **SLIPSTREAM** | [⬇ slipstream.prg](https://github.com/MateSteinforth/impossible-8096/raw/slipstream/slipstream/slipstream.prg) | the VICE emulator, not tested on a real machine |
 | **TOWER** for 32K and up | [⬇ tower.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/universal/tower.prg) | 3032, 4032, 8032, 8096, 8296, SuperPET in the VICE emulator, not tested on a real machine |
-| **TOWER** for 8K and 16K | [⬇ tower8k.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/small/tower8k.prg) | 2001, 3008, 3016, 4016 in the VICE emulator, not tested on a real machine |
+| **TOWER** for 8K and 16K | [⬇ tower8k.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/small/tower8k.prg) | 2001, 3008, 3016, 4016, 8016 in the VICE emulator, not tested on a real machine |
+| **TOWER** for 4K | [⬇ tower4k.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/tiny/tower4k.prg) | 2001-4 in the VICE emulator, not tested on a real machine |
 
 ## Also here: DOOM for the PET 8096
 
@@ -37,10 +38,10 @@ scanline, which gives a picture of 160 x 96 dots; the game runs at about 30 step
 
 [![SLIPSTREAM, an anti-gravity racer](docs/slipstream.png)](https://youtu.be/eNZR5IM5SoI)
 
-## Also here: TOWER, for every PET from 8K up
+## Also here: TOWER, for every PET
 
-Climb three rotating towers and jump over the monsters. The other programs here need an 8096; this one runs on every PET from the 2001 with
-8K to the 8296, at 50 and 60 Hz. (One exception: the rare 8016, with 80 columns but only 16K.)
+Climb three rotating towers and jump over the monsters. The other programs here need an 8096; this one runs on every PET, from the first
+2001 with 4K to the 8296, at 50 and 60 Hz.
 
 **[▶ Watch it on three different PETs on YouTube](https://youtu.be/NXzVVTIuqw0)** (1:40, with sound) · **[Get the game and its source on the `tower` branch](https://github.com/MateSteinforth/impossible-8096/tree/tower/universal)**
 
@@ -50,7 +51,8 @@ Climb three rotating towers and jump over the monsters. The other programs here 
 | --- | --- | --- | --- |
 | 8032, 8096, 8296, SuperPET | the video chip is reprogrammed on every scanline: 160 x 144 dots, shading, turning stars, water | 30 | [tower](https://github.com/MateSteinforth/impossible-8096/tree/tower/tower) |
 | 3032, 4032, 2001 with 32K | whole characters, and a hero in full resolution who is raced against the beam | 60 | [petscii](https://github.com/MateSteinforth/impossible-8096/tree/tower/petscii) |
-| 2001, 3008, 3016, 4016 | the same picture in a 6K program | 30 | [small](https://github.com/MateSteinforth/impossible-8096/tree/tower/small) |
+| 2001, 3008, 3016, 4016, 8016 | the same picture in a 6K program | 30 | [small](https://github.com/MateSteinforth/impossible-8096/tree/tower/small) |
+| 2001-4 | nearly the same picture in a 3K program, for a machine with 4K | 30 | [tiny](https://github.com/MateSteinforth/impossible-8096/tree/tower/tiny) |
 
 `tower.prg` holds the first two and picks the right one for the machine it is on. The 8032 version also has [its own video](https://youtu.be/5UswcwBmwF0).
 
@@ -62,7 +64,7 @@ You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after abo
 xpet -model 8096 -autostartprgmode 1 -autostart impossible-8096.prg
 ```
 
-The games start the same way, with their own file name. For TOWER use the `-model` you want to see, such as `2001` (with `tower8k.prg`), `3032` or `8032`.
+The games start the same way, with their own file name. For TOWER use the `-model` you want to see, such as `2001` (with `tower8k.prg`, or with `-ramsize 4` and `tower4k.prg`), `3032` or `8032`.
 
 It also [runs on a real CBM 8096](https://imgur.com/a/yYzRL27). It reprograms the video chip on every scanline, far outside its normal video
 timing, so try it on a real monitor at your own risk.
