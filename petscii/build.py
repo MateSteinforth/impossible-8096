@@ -9,7 +9,48 @@ from asm6502 import assemble
 from tables import *
 scr=lambda r,c: 0x8000+r*40+c
 up=24; h=[round(44*(1-(1-t/up)**2)) for t in range(up+1)]; JV=[h[t+1]-h[t] for t in range(up)]; FV=[min(3,v) for v in JV[::-1]]+[3]
-keys=[(4,0,4),(4,1,8),(9,2,64),(4,6,4),(4,7,8),(8,6,64)]      # graphics keyboard: A D space, 4 6 0 on the number pad
+keys=[(4,0,4),(4,1,8),(9,2,64),(4,6,4),(4,7,8),(8,6,64),       # graphics keyboard: A D space, 4 6 0 on the number pad
+  (3,0,4),(3,1,8),(8,2,64),(5,7,4),(3,7,8),(7,4,64)]           # the same on the business keyboard. both at once: no key means two things
+CRT=[[49,40,41,15,49,0,25,37,0,7],[49,40,41,15,40,5,25,33,0,7]]      # what the rom sets up for rows of 8 lines at 50 and 60 Hz
+MACHINE='''; which machine? the cursor registers of a crtc can be read back. crtc: 0 none, 1 50 Hz, 2 60 Hz
+ lda #0
+ sta crtc
+ ldx #14
+ stx $e880
+ lda #$2a
+ sta $e881
+ ldy $e881
+ cpy #$2a
+ bne mc3
+ lda #$15
+ sta $e881
+ ldy $e881
+ cpy #$15
+ bne mc3
+ lda $e812                ; how long is a picture? 20000 cycles at 50 Hz
+mc1: lda $e813
+ bpl mc1
+ lda #$ff
+ sta $e845
+ lda $e812
+mc2: lda $e813
+ bpl mc2
+ inc crtc
+ lda $e845
+ cmp #$ff-$48
+ ldx #9
+ bcc mc4
+ inc crtc
+ ldx #19
+mc4: ldy #9                 ; rows of 8 lines, at the speed that the machine has
+mc5: sty $e880
+ lda CRT,x
+ sta $e881
+ dex
+ dey
+ bpl mc5
+mc3: ldx crtc
+'''
 def sc(s): return [ord(c)&63 for c in s]
 HUD='SCORE 000000    HIGH 000000    LIVES 3  '; SCO,HIS,LIV=scr(23,6),scr(23,21),scr(23,37)
 MSG=['PRESS SPACE TO CLIMB.  A/D OR 4/6 WALK  ','FLOOR 00 OF 14    TOWER 1               ','YOU MADE IT! 1000 POINTS.  NEXT TOWER   ','GAME OVER.  PRESS SPACE TO TRY AGAIN    ']; assert {len(m) for m in MSG+[HUD]}=={40}
@@ -19,18 +60,19 @@ SF=[0]+dbl([150,130,112,98,86,76])+[0,230,250,0]+dbl([90,60,90,60,45])+[0]+dbl([
 SJ,SL,SPT,SHIT,ST=1,14,17,28,45; assert all(SF[i-1]==0 and SF[i] for i in (SJ,SL,SPT,SHIT,ST))
 HMIN=(ROOF*32+8)+16
 HDC=9484                                             # the same for a 4032 with a crtc, measured in VICE
+HDC6=HDC-1750                                        # and at 60 Hz
 TOP=3840+(FEET-2)*64*8-44; ENTRY=63                 # cycles from the retrace to the first write for the hero, and from the timer to there
 HD=TOP-ENTRY+8                                           # + 8: the middle of the 36 cycles that work (test.py timing)
 data=dict(TT=TT,HP=HP,MTAB=MTAB,BT=BT,OT=OT,LV=[v for L in LEVS for v in tabs(L)+[0]*128],MX=MX,MVIS=MVIS,KT=KT,HLT=HLT,FU=[TT[p*64+FULL] for p in range(8)],FL=[TT[(8+p)*64+FULL] for p in range(8)],SF=SF,JV=JV,FV=FV,
   KTL=[k*ROWS for k in range(8)],WF=[1,0,2,0],HUD=sc(HUD),MSGT=sc(''.join(MSG)),STR=[scr(r,c)-0x8000&255 for r,c in STARS],STH=[scr(r,c)>>8 for r,c in STARS],
   MF4=[4*f-1 for f in MF],MFLO=[f*32&255 for f in MF],MFHI=[f*32>>8 for f in MF],MA0=MA0,
   MSD=[(v if abs(v)==1 and st==i&1 else v//2 if abs(v)==2 else 0)&255 for st in (0,1) for l in MSPD for i,v in enumerate(l)],     # by step & 1, speed, monster
-  KROW=[k[0] for k in keys],KBIT=[1<<k[1] for k in keys],KACT=[k[2] for k in keys])
+  KROW=[k[0] for k in keys],KBIT=[1<<k[1] for k in keys],KACT=[k[2] for k in keys],CRT=CRT[0]+CRT[1])
 zp=['a','yl','yh','kn','inj','gnd','jt','fr','lt','an','st','tim','tow','sfx','late','usl','ush','warm','n','ph','sec','p','r0','fs','f','sl','lvh','ml','mr','tmp','floor','step','knp','prs','inv','lives','num','topf','mhd','hof','dl','mb','mi','mr3','mc','mv','bot','hpose','fu','fl','raced','crtc']
 syms={z:2+i for i,z in enumerate(zp)}; q=2+len(zp)
 for nm,k in dict(dp=2,tp=2,pp=2,mp=2,tu=2,tl=2,up_=2,kp=2,oc=12,RV=ROWS).items(): syms[nm]=q; q+=k
 assert q<0x100
-syms.update({'d_'+k:v for k,v in data.items()}); syms.update(HD=HD,HDC=HDC,BB=0x7c00,PB=0x7d00,MANG=0x7f00,MJ=0x7f08)
+syms.update({'d_'+k:v for k,v in data.items()}); syms.update(HD=HD,HDC=HDC,HDC6=HDC6,BB=0x7c00,PB=0x7d00,MANG=0x7f00,MJ=0x7f08)
 def blit():
     s=''
     for r in range(ROWS):
@@ -77,7 +119,7 @@ src=f"""
  .word 2026
  .byte $9e,49,48,51,55,0
 nxt: .word 0
- sei
+entry: sei
  cld
  ldx #$ff
  txs
@@ -96,26 +138,15 @@ clz: sta $01,x
  sta $e84e
  lda #<irq
  sta $90
+ sta $0219               ; the first rom
  lda #>irq
  sta $91
- ldx #14                 ; a 40 column pet with a crtc (12 inch)? its cursor registers can be read back. scanlines of 50 cycles
- stx $e880
- lda #$2a
- sta $e881
- ldy $e881
- cpy #$2a
- bne cr1
- lda #$15
- sta $e881
- ldy $e881
- cpy #$15
- bne cr1
- inc crtc
- lda hdc
+ sta $021a
+{MACHINE} lda hdl,x
  sta hdt
- lda hdc+1
+ lda hdh,x
  sta hdt+1
-cr1: lda #$10                ; shift register = sound, timer 1 one shot
+lda #$10                ; shift register = sound, timer 1 one shot
  sta $e84b
  lda #0
  sta $e84a
@@ -152,6 +183,7 @@ hu1: lda HUD,x
  jsr setmsg
  jsr compose
  lda $e844
+ lda $e812               ; forget old retraces
  cli
 ; ================= one step per picture
 main: lda $e813            ; has the next retrace come already? then we were too slow
@@ -162,7 +194,7 @@ main: lda $e813            ; has the next retrace come already? then we were too
 ma1: lda $e813
  bpl ma1
  lda $e812
- lda hdt
+pic: lda hdt              ; the last picture is complete
  sta $e844
  lda hdt+1
  sta $e845
@@ -217,7 +249,8 @@ ir2:
 {race(FEET-2,2,50)}{race(FEET-1,3,50)} jmp ir1
 rare: rts
 hdt: .word HD
-hdc: .word HDC
+hdl: .byte {','.join(str(v&255) for v in (HD,HDC,HDC6))}
+hdh: .byte {','.join(str(v>>8) for v in (HD,HDC,HDC6))}
 irqe:
 ; ================= logic
 logic: ldx #{len(keys)-1}
