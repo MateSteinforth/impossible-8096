@@ -10,7 +10,7 @@ import tables as T, build as B
 S=2 if SMALL else 1; PRG=os.environ.get('PRG') or (os.path.dirname(HERE)+'/small/tower8k' if SMALL else HERE+'/petscii')
 from t import Pet
 mode=sys.argv[1]; arg=int(sys.argv[2]); model=(sys.argv+['3032'])[3]; random.seed(arg); OUT=os.environ.get('SHOTS')
-# models of VICE, 2001+32 = with 32K. what the roms of a 4032 set up: 50 Hz, -60 = 60 Hz, -text = rows of 10 lines
+# models of VICE, 2001+32 = with 32K, 8032+16 = an 8016. what the roms of a 4032 set up: 50 Hz, -60 = 60 Hz, -text = rows of 10 lines
 CRT={'60':[49,40,41,15,40,5,25,33,0,7],'text':[49,40,41,15,39,0,25,32,0,9],'60text':[49,40,41,15,32,3,25,29,0,9]}
 name,_,rom=model.partition('-'); name,_,ram=name.partition('+')
 def machine(prg,label):
@@ -33,11 +33,11 @@ def step(k=0):
     if not SMALL and not REC: return
     shot_=p.pic(); p.go()                               # (it stops twice: after the last picture, and when the new one is drawn)
     if REC:
-        w,h,d=shot_; oy=8 if model[0]!='4' else 36; lines=[d[(y+oy)*w+32:][:320] for y in range(192)]; txt=p.rd(0x8000+24*40,40)         # vice cuts off the last row without a crtc: draw its text
+        w,h,d=shot_; lines=[d[(y+OY)*w+OX:][:320] for y in range(192)]; txt=p.rd(0x8000+24*40,40)         # vice cuts off the last row without a crtc: draw its text
         lines+=[b''.join(bytes(255*(T.G[c][y]>>(7-x)&1) for x in range(8)) for c in txt) for y in range(8)]; rec.write(b''.join(lines)); snd.append(p['sfx'])
     if SMALL and p['er']<3: worst=max(worst,HD+p['er']*FR-256*p['eh'])
 Y=lambda: p['yl']+256*p['yh']
-OY=36 if name[0]=='4' else 8; g=lambda n:p.rd(p.l[n]+1)[0]; HD=g('hd0')+256*g('hd1') if SMALL else p['hdt']+256*p.rd(p.l['hdt']+1)[0]; FR=g('fr0')+256*g('fr1')+2 if SMALL else 0
+OY=36 if name[0] in '48' else 8; OX=192 if name[0]=='8' else 32; g=lambda n:p.rd(p.l[n]+1)[0]; HD=g('hd0')+256*g('hd1') if SMALL else p['hdt']+256*p.rd(p.l['hdt']+1)[0]; FR=g('fr0')+256*g('fr1')+2 if SMALL else 0
 def timer(v):
     if SMALL: p.wr(p.l['hd0']+1,v&255); p.wr(p.l['hd1']+1,v>>8)
     else: p.wr('hdt',v&255,v>>8)
@@ -47,7 +47,7 @@ def zone(want):
     """the lines of the hero on the real picture, which is one step old; returns wrong bytes"""
     w,h,d=shot_ or p.pic(); px=T.pixels(*want); y0=(T.FEET-2)*8; bad=0
     for y in range(y0,y0+16):
-        l=d[(y+OY)*w+32:][:320]; bad+=sum(bytes(255*(b>>(7-x)&1) for x in range(8))!=l[c*8:c*8+8] for c,b in enumerate(px[y]))
+        l=d[(y+OY)*w+OX:][:320]; bad+=sum(bytes(255*(b>>(7-x)&1) for x in range(8))!=l[c*8:c*8+8] for c,b in enumerate(px[y]))
     return bad
 last=None
 def check():
@@ -105,7 +105,7 @@ try:
             if i%60==0: floor(random.randint(T.GOAL+1,T.BASE)); p.wr('lives',3); p.wr('st',1); [(p.go(),p.go(),p.go(),sync()) for _ in (0,1)]
             if random.random()<.1: k=random.choice((0,4,8))|random.choice((0,64))
             want=model_(); done.append(HD+p['raced']*FR-256*p.rd(0xe845)[0]); p.wr('inj',k); p.go(); w,h,d=p.pic(); px=T.pixels(want[0]); 
-            bad=[y for y in range(140,184) if b''.join(bytes(255*(b>>(7-x)&1) for x in range(8)) for b in px[y])!=d[(y+OY)*w+32:][:320]]
+            bad=[y for y in range(140,184) if b''.join(bytes(255*(b>>(7-x)&1) for x in range(8)) for b in px[y])!=d[(y+OY)*w+OX:][:320]]
             tm=p.rd(0xe844,2); now=HD+p['raced']*FR-tm[0]-256*tm[1]-FR; L,top=(50,5200 if FR==20000 else 3450) if p['crtc'] else (64,3840)
             beam=(now-top)/L; odd+=bool(bad)                 # vice is in the middle of this line
             assert all(abs(y-beam)<1.6 for y in bad),('torn',i,bad,'beam at line',beam); assert max(done)<top+176*L

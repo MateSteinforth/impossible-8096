@@ -5,7 +5,7 @@
 [![TOWER on a PET 2001, a CBM 3032 and a CBM 8032](../docs/tower-pets.png)](https://youtu.be/NXzVVTIuqw0)
 
 The tower for 40-column PETs with 32K, with or without a CRTC, 50 or 60 Hz. To play, take [`tower.prg`](../universal/), which
-contains it; for 8K and 16K there is a [small version](../small/). Everything is made of whole characters, except the
+contains it; for 8K and 16K there is a [small version](../small/), for 4K a [tiny one](../tiny/). Everything is made of whole characters, except the
 hero, who is raced against the beam.
 The hero stands still on the screen; the tower turns and scrolls around him by single pixels, 60 steps a second.
 Monsters, lives, points and three towers as in [TOWER](../tower/): 100 for a new floor, 50 for a jump over a monster, 1000 at the top.
@@ -42,7 +42,7 @@ python3 test.py climb 0 3032     # a bot climbs tower 0, 1 or 2
 SMALL=1 python3 test.py fuzz 1 2001   # the same tests for ../small; also: tear
 ```
 
-The last word is the machine: `3032`, `3032B`, `2001+32` (with 32K), `4032`, `4032B`, and for a CRTC `-60`, `-text` or `-60text`
+The last word is the machine: `3032`, `3032B`, `2001+32` (with 32K), `4032`, `4032B`, `8032+16` (an 8016), and for a CRTC `-60`, `-text` or `-60text`
 behind it, which sets the CRTC as the 60 Hz or text mode ROMs do.
 
 The tests set the controls in memory, not through the keyboard. Not tested on a real machine.

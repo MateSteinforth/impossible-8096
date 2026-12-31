@@ -1067,7 +1067,24 @@ in1: sta $01,x
  sta $021a
  lda #$10
  sta $e84b
-{MACHINE} lda hdl,x
+{MACHINE} beq in7
+ lda #$55                ; 80 columns (8016)? then its screen has 2K, and $8400 is not $8000 again
+ sta $8000
+ asl
+ sta $8400
+ eor $8000
+ beq in7
+ inx
+ inx
+ lda #1                  ; 40 columns in the middle: 20 pairs of characters a line
+ sta $e880
+ lda #20
+ sta $e881
+ lda #2
+ sta $e880
+ lda #31
+ sta $e881
+in7: lda hdl,x
  sta hd0+1
  lda hdh,x
  sta hd1+1
@@ -1109,10 +1126,10 @@ in4: lda HUDT,x
  lda $e844
  cli
  jmp start
-hdl: .byte {','.join(str(v&255) for v in (HD,HDC,HDC6))}
-hdh: .byte {','.join(str(v>>8) for v in (HD,HDC,HDC6))}
-frl: .byte {','.join(str(v-2&255) for v in FR)}
-frh: .byte {','.join(str(v-2>>8) for v in FR)}
+hdl: .byte {','.join(str(v&255) for v in (HD,HDC,HDC6,HDC-9,HDC6-9))}
+hdh: .byte {','.join(str(v>>8) for v in (HD,HDC,HDC6,HDC-9,HDC6-9))}
+frl: .byte {','.join(str(v-2&255) for v in FR+FR[1:])}
+frh: .byte {','.join(str(v-2>>8) for v in FR+FR[1:])}
 """
 for k in once: src+=f'{k}: .data d_{k}\n'
 src+='END:\n'

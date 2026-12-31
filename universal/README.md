@@ -10,7 +10,7 @@
 | --- | --- |
 | 80 columns with a CRTC: 8032, 8096, 8296, SuperPET | [the racing-the-beam version](../tower/) |
 | 40 columns, with or without a CRTC: 3032, 4032, a 2001 with 32K | [the PETSCII version](../petscii/) |
-| less than 32K | a message. Use [`tower8k.prg`](../small/) for 8K and 16K |
+| less than 32K | a message. Use [`tower8k.prg`](../small/) for 8K and 16K, [`tower4k.prg`](../tiny/) for 4K |
 
 50 and 60 Hz machines both work.
 
