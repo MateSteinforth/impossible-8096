@@ -64,6 +64,9 @@ You need [VICE](https://vice-emu.sourceforge.io/) 3.10. The demo loops after abo
 xpet -model 8096 -autostartprgmode 1 -autostart impossible-8096.prg
 ```
 
+Run it in the folder with the `.prg` file. If the terminal does not find `xpet`, give both with their full path; on a Mac for example
+`/Applications/vice-arm64-gtk3-3.10/bin/xpet -model 8096 -autostartprgmode 1 -autostart ~/Downloads/impossible-8096.prg`.
+
 The games start the same way, with their own file name. For TOWER use the `-model` you want to see, such as `2001` (with `tower8k.prg`, or with `-ramsize 4` and `tower4k.prg`), `3032` or `8032`.
 
 It also [runs on a real CBM 8096](https://imgur.com/a/yYzRL27). It reprograms the video chip on every scanline, far outside its normal video
