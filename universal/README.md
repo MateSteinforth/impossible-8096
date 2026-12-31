@@ -8,7 +8,7 @@
 
 | Machine | Game |
 | --- | --- |
-| 80 columns with a CRTC: 8032, 8096, 8296 | [the racing-the-beam version](../tower/) |
+| 80 columns with a CRTC: 8032, 8096, 8296, SuperPET | [the racing-the-beam version](../tower/) |
 | 40 columns, with or without a CRTC: 3032, 4032, a 2001 with 32K | [the PETSCII version](../petscii/) |
 | less than 32K | a message. Use [`tower8k.prg`](../small/) for 8K and 16K |
 
@@ -30,5 +30,5 @@ A/D or 4/6 on the number pad walk, space or 0 jumps and starts the game.
 The chosen game is moved to the top of memory and unpacked from there to `$0401`, by a small unpacker in the cassette buffers.
 The packer checks that the output never catches up with the input.
 
-Tested in VICE on the 3032, 3032B, 4032, 4032B, 8032, 8096, 8296 and a 2001 with 32K, and with the CRTC set as the 60 Hz ROMs do.
-Not tested on real machines, nor on the SuperPET.
+Tested in VICE on the 3032, 3032B, 4032, 4032B, 8032, 8096, 8296, SuperPET and a 2001 with 32K, and with the CRTC set as the 60 Hz ROMs do.
+Not tested on real machines.

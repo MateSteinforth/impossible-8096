@@ -7,7 +7,7 @@ A rotating tower climber for the PET 8096, on the racing-the-beam display of the
 
 [![TOWER, a rotating tower climber](../docs/tower.png)](https://youtu.be/5UswcwBmwF0)
 
-This is the version for 80-column PETs with a CRTC (8032, 8096, 8296). [`universal/`](../universal/) has one file for all PETs from 32K up,
+This is the version for 80-column PETs with a CRTC (8032, 8096, 8296, SuperPET). [`universal/`](../universal/) has one file for every PET from 32K up,
 [`small/`](../small/) one for 8K and 16K, and there is a [video of all of them](https://youtu.be/NXzVVTIuqw0).
 
 ```

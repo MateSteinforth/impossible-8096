@@ -1,4 +1,4 @@
-# TOWER for 8K and 16K PETs
+# TOWER for every 40-column PET with 8K or 16K
 
 **[▶ Watch it on three different PETs on YouTube](https://youtu.be/NXzVVTIuqw0)** (1:40, with sound, played by a bot in VICE)
 
@@ -20,5 +20,5 @@ Slowest step measured in VICE: about 30,700 of 33,280 cycles.
 
 Tests: `SMALL=1 python3 test.py ...` in [`petscii/`](../petscii/).
 
-Not for the 8016 (80 columns). Not tested on a real machine; the first 2001 boards may show snow, because the game writes to the
+Not for the 8016 (80 columns) or the first 2001 with 4K. Not tested on a real machine; the first 2001 boards may show snow, because the game writes to the
 screen while the picture is drawn.
