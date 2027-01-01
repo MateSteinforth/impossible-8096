@@ -4,10 +4,11 @@ A Doom-style 3D shooter for the Commodore PET / CBM 8096: a 1 MHz 6502, no graph
 Everything on screen is made of the letters in the character ROM. The view is 48x18 characters, and it runs at up to
 25 pictures a second.
 
-**[▶ Watch the video on YouTube](https://youtu.be/mahm3BY9gA4)** (the whole level in under three minutes, with sound. It shows
-the first version: 80 columns, but only 6 pictures a second)
+**[▶ Watch the video on YouTube](https://youtu.be/r8pyIwSSL_I)** (the whole level in two minutes, with sound)
 
-[![Six scenes from the game](docs/doom.png)](https://youtu.be/mahm3BY9gA4)
+[![Six scenes from the game](docs/doom.png)](https://youtu.be/r8pyIwSSL_I)
+
+This is version 2. [The first one](https://youtu.be/mahm3BY9gA4) had 80 columns, but only 6 pictures a second.
 
 This is a new game written from scratch in 6502 assembly. The level, graphics and sounds are original, and it contains
 no code or data from id Software's DOOM. It is a fan project and has no connection to id Software.
