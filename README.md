@@ -14,7 +14,7 @@ Each one is a single `.prg` file. Click to download it; you need nothing else fr
 | Demo or game | Direct download | For |
 | --- | --- | --- |
 | **IMPOSSIBLE/8096** | [⬇ impossible-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/impossible-8096-1.1/impossible-8096.prg) | a real 8096 ([see it running](https://imgur.com/a/yYzRL27)) and the VICE emulator |
-| **DOOM for the PET 8096** | [⬇ doom-8096.prg](https://github.com/MateSteinforth/impossible-8096/releases/download/doom-1.0/doom-8096.prg) | the VICE emulator, not tested on a real machine |
+| **DOOM for the PET 8096** | [⬇ doom.prg](https://github.com/MateSteinforth/impossible-8096/raw/doom/doom.prg) | the VICE emulator, not tested on a real machine |
 | **SLIPSTREAM** | [⬇ slipstream.prg](https://github.com/MateSteinforth/impossible-8096/raw/slipstream/slipstream/slipstream.prg) | the VICE emulator, not tested on a real machine |
 | **TOWER** for 32K and up | [⬇ tower.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/universal/tower.prg) | 3032, 4032, 8032, 8096, 8296, SuperPET in the VICE emulator, not tested on a real machine |
 | **TOWER** for 8K and 16K | [⬇ tower8k.prg](https://github.com/MateSteinforth/impossible-8096/raw/tower/small/tower8k.prg) | 2001, 3008, 3016, 4016, 8016 in the VICE emulator, not tested on a real machine |
@@ -23,11 +23,12 @@ Each one is a single `.prg` file. Click to download it; you need nothing else fr
 ## Also here: DOOM for the PET 8096
 
 A playable Doom-style shooter for the same machine, with angled walls, stairs, windows, monsters, doors and a shotgun,
-drawn with ROM characters on the normal text screen. It is a new game with its own level and art.
+drawn with ROM characters. It is a new game with its own level and art. Version 2 runs at 24 pictures a second on average (the
+[first one](https://youtu.be/mahm3BY9gA4) at 6), has names on doors, monsters and items, and can be played with a joystick.
 
-**[▶ Watch the DOOM video on YouTube](https://youtu.be/mahm3BY9gA4)** · **[Get the game and its source on the `doom` branch](https://github.com/MateSteinforth/impossible-8096/tree/doom)**
+**[▶ Watch the DOOM video on YouTube](https://youtu.be/r8pyIwSSL_I)** (two minutes, with sound) · **[Get the game and its source on the `doom` branch](https://github.com/MateSteinforth/impossible-8096/tree/doom)**
 
-[![Six scenes from DOOM for the PET 8096](docs/doom.png)](https://youtu.be/mahm3BY9gA4)
+[![Six scenes from DOOM for the PET 8096](docs/doom.png)](https://youtu.be/r8pyIwSSL_I)
 
 ## Also here: SLIPSTREAM, an anti-gravity racer
 
