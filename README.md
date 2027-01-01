@@ -8,10 +8,11 @@ Everything on screen is made of the letters in the character ROM. The view is 48
 
 [![Six scenes from the game](docs/doom.png)](https://youtu.be/r8pyIwSSL_I)
 
-This is version 2. [The first one](https://youtu.be/mahm3BY9gA4) had 80 columns, but only 6 pictures a second.
+The video shows version 2, which still had a plainer status bar and a title without animation.
+[The first version](https://youtu.be/mahm3BY9gA4) had 80 columns, but only 6 pictures a second.
 
 This is a new game written from scratch in 6502 assembly. The level, graphics and sounds are original, and it contains
-no code or data from id Software's DOOM. It is a fan project and has no connection to id Software.
+no code or data from id Software's DOOM. The head in the status bar is set by hand from ROM characters, too. It is a fan project and has no connection to id Software.
 
 ## Run it
 
@@ -58,16 +59,22 @@ settings of VICE, 4 and up are real joysticks.
   64 angles; only the player's own position is turned while playing. The tables fill most of the 64K that make a PET an 8096.
 - **Light.** Walls get darker with distance, in four steps of ROM characters.
 - **Sprites.** Monsters, items and fireballs are scaled and clipped against the walls in front of them.
-- **Racing the beam.** The video chip is set to a window of 48x21 characters, so that two pages fit into the 2K of screen
-  memory. The picture takes 144 of the 392 lines of a video frame. Once the beam has passed line 92, the next picture
-  can be started on the page that is still being shown: clearing it is faster than the beam and never overtakes it. A new
-  page counts if it is ready before the frame begins, not before the interrupt 112 lines earlier.
+- **Racing the beam.** The screen memory of 2K holds two pages of 48x18 characters for the view and a status bar of 48x6. The view
+  takes 144 of the 392 lines of a video frame. Once the beam has passed line 92, the next picture can be started on the page that is
+  still being shown: clearing it is faster than the beam and never overtakes it. A new page counts if it is ready before the frame
+  begins, not before the vertical sync 104 lines earlier.
+- **Finer status bar.** Below the view the video chip is told to begin another picture, with rows of four lines instead of eight.
+  They show only the upper half of each character: twice as many rows, and about 180 different pieces to build the numbers and the
+  head from. The head looks around, fires, gets hurt and dies. All of this takes five short interrupts per video frame and costs
+  less than one percent of the speed. The third picture in every frame is an empty one that VICE needs to find the right place for the others.
+- **DOOM, WOOD, MOOD.** The logo melts from one word into the next, column by column. It starts at once and runs in the interrupt
+  while the tables are still being calculated.
 - **Generated code.** Clearing the view and drawing the gun are long rows of `STA`, written into the extra memory at the start.
 - **Less detail when it gets late.** If pictures are late again and again, walls are drawn in every other column and copied to the
   next one, for 16 pictures at a time. Never while the player stands still.
-- **Speed.** About 24 pictures a second on average over the whole level. 94% take two video frames (25 a second, the upper limit),
-  nearly all others three (16.7). About a third of the pictures have the coarser walls; without them 90% would be in time. Tables
-  and code take about six seconds to set up after loading.
+- **Speed.** About 24 pictures a second on average over the whole level. 93% take two video frames (25 a second, the upper limit),
+  nearly all others three (16.7). About 40% of the pictures have the coarser walls. Tables and code take about eight seconds to
+  set up after loading.
 
 ## Build it
 
@@ -77,6 +84,7 @@ python3 bot.py               # plays the level from start to exit with key press
 python3 fuzz.py 1            # random keys; checks that nothing leaves the level (the number is the seed)
 python3 record.py out.mp4    # records a playthrough by bot.py (needs ffmpeg)
 python3 inputs.py            # every key and both kinds of joysticks, in the simulator
+python3 hudtest.py           # every number and face in the status bar, in the simulator
 python3 bench.py             # where the cycles go, over a whole playthrough in the simulator
 SIM=1 python3 bot.py         # bot.py and fuzz.py also run in the simulator, much faster than in VICE
 ```
@@ -87,10 +95,12 @@ SIM=1 python3 bot.py         # bot.py and fuzz.py also run in the simulator, muc
 | `columns.py` | generates the loops that draw the wall columns |
 | `game.s` | main loop, title, movement, collisions |
 | `things.s` | sprites, monsters, weapon, doors, status bar, sound |
+| `logo.s`, `words.py` | the melting logo and its letters |
+| `hud.py`, `faces.py` | the numbers and heads of the status bar |
 | `level.py`, `art.py` | the map and the graphics |
 | `build.py`, `asm6502.py` | tables, macros and the small assembler |
 | `t.py`, `prof.py` | test driver for VICE and a profiler |
-| `sim.c`, `sim.py` | cycle-exact simulator of the parts of an 8096 the game uses; also finds pictures torn by the beam (needs a C compiler) |
+| `sim.c`, `sim.py` | cycle-exact simulator of the parts of an 8096 the game uses; with the video chip line by line; also finds pictures torn by the beam (needs a C compiler) |
 | `bench.py`, `poses.py` | cycles per phase, per routine and for a fixed set of views |
 
 No Python packages are needed. The scripts expect VICE in `/Applications`; adjust the path in `t.py` if yours is

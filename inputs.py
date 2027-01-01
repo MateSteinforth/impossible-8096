@@ -33,7 +33,7 @@ for main,name in((0,'left'),(4,'right')):
     for b,a in((0,'ahead'),(1,'back'),(2,'sideleft'),(3,'sideright')): check(f'other stick {a}',act(p,port=low(o+b)),W[a])
     check('fire',act(p,port=low(main,main+1)),64); check('other fire',act(p,port=low(o,o+1)),64); check('fire and left',act(p,port=low(main,main+1,main+2)),64|4); check('ahead and side',act(p,port=low(main,o+3)),1|32)
 # a line that is always low (something else is plugged in) does nothing
-p=start(keys=[SPACE]); q=t.Pet(label='title'); q.brk('main'); q.port(0xfe); q.keys(SPACE)
+p=start(keys=[SPACE]); q=t.Pet(label='gs'); q.brk('main'); q.port(0xfe); q.keys(SPACE)
 while q.at()!=q.l['main']: q.go()
 q.keys(); q.go(5); check('line that hangs',q['know'],0)
 # the first door

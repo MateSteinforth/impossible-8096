@@ -5,9 +5,9 @@ above it and row 19 below. The eye level is 80, between rows 9 and 10. All table
 tops[] and bots[] hold the first open row and the first row below the open part, also times 8.
 X is the column. In low detail only even columns are drawn (xl, the end of the loop, is odd then). The table at lu gives the logarithm of the wall's scale there: Y, the index into the tables of the wall
 (eu, ed, e3, e4: edges, wcp: characters)."""
-PAGE=(0x8000,0x8000+48*21)
-CRT=[50,24,32,8,48,0,21,35,0,7,0,0,16,0]                    # video chip: 48 x 21 characters, 392 lines of 51 cycles, sync on line 280
-def row(P,r): return PAGE[P]+48*(r-1)
+PAGE=(0x8000,0x8000+48*18); BAR=0x8000+48*36               # two pages for the view, and the status bar
+CRT=[50,24,32,8,47,4,34,46,0,7,0,0,16,0]                    # video chip at the start: 48 characters, lines of 51 cycles, sync 20 lines before the end
+def row(P,r): return PAGE[P]+48*(r-1) if r<19 else BAR+48*(r-19)
 def head(L,entry=None):   # the address of the wall's logarithms goes straight into the loop
     return f'{entry or L+"i"}: lda lu\n sta {L}+1\n lda lu+1\n sta {L}+2\n inx\n{L}: ldy $ffff,x\n'
 LOOPS=[]                                                  # the branches back: in low detail they go to the inx before the loop

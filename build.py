@@ -2,7 +2,7 @@
 """DOOM for the PET 8096: builds doom.prg from engine.s, columns.py, game.s, things.s and level.py"""
 import math,os,re
 from asm6502 import assemble
-import level,art,columns
+import level,art,columns,hud,words
 OUT=os.environ.get('OUT','doom')
 CG=open('/Applications/vice-arm64-gtk3-3.10/VICE.app/Contents/Resources/share/vice/PET/characters-2.901447-10.bin','rb').read()
 vs,W=level.build(); S=level.S
@@ -56,12 +56,14 @@ for w in W:                                                 # 0: faces +x, 1: -x
 LUT=lambda a: 0x9000+48*(min(max(a if a<128 else a-256,-95),95)+95)     # by angle between wall and view, -95..95, and column
 P.update({f'D{c}{e}':[max(0,min(p[i] for p in d)-2) if e==0 else min(255,max(p[i] for p in d)+3) for d in DIAG] for i,c in enumerate('XY') for e in(0,1)})
 norm=lambda n: 7-n.bit_length()+1 if n else 0
+cyc=lambda a,b: round((b-a)*51)-2                          # timer 1 from line a to line b (it takes two cycles more)
+T2N=[cyc(148,x) for x in(153,169)]                   # from the status bar to its rows of 8 lines, for the title and the game
 P.update(SN16L=[v&255 for v in SN16],SN16H=[v>>8 for v in SN16],
  RC=[min(255,int(127*256/(f+.5))) for f in range(128,256)],COLT=[round(24*q/126.5) for q in range(128)],
  LD=[LG+round(LG*math.log2(128/(t+.5))) for t in range(128,256)],LUL=[LUT(a)&255 for a in range(256)],LUH=[LUT(a)>>8 for a in range(256)],EOL=[LG*min(n,9)&255 for n in range(16)],EOH=[LG*min(n,9)>>8 for n in range(16)],
  M40=[40*i for i in range(7)],NEED=[1]+[(1 if q>2 else 0)|(2 if q//3==1 else 0)|(4 if q%3==1 else 0) for q in range(1,9)]+[1],ACT=[4,0,6,6,5,0,7,0,0,0,0,0,5,0,0,0],R3=[152+3*max(0,(y>>3)-1) for y in range(160)],
  CTA=[160+max(0,3*((y>>3)-1)) for y in range(88)],CBA=[192+3*(19-max(10,y>>3)) for y in range(153)],
- CRT=columns.CRT,PGH=[16,16|504>>8],PGL=[0,504&255])
+ CRT=columns.CRT,PGH=[16,16|432>>8],PGL=[0,432&255],BR4=[19,21],BR6=[4,6],BR7=[18,20],BTL=[v&255 for v in T2N],BTH=[v>>8 for v in T2N])
 # ---- things
 F=art.sprites(); FR_=[f for v in F.values() for f in v]; first={}; n=0
 for k,v in F.items(): first[k]=n; n+=len(v)
@@ -82,11 +84,10 @@ SND=dict(ITEM=(120,-6,0x0f,0,10),GROWL=(190,3,0x33,31,18),SHOT=(20,9,0x35,127,22
 for i,k in enumerate(('SFF','SFD','SFP','SFN','SFT')): P[k]=[v[i]&255 for v in SND.values()]
 sc=lambda t:[ord(c)-64 if 'A'<=c<='Z' else ord(c) for c in t]
 MSG=dict(MED='YOU FEEL BETTER.',AMM='TEN MORE SHELLS.',KEY='YOU GOT THE KEY!',ARM='ARMOR!',LOCK='THIS DOOR NEEDS A KEY.',DEAD='YOU ARE DEAD. PRESS SPACE.')
-TX=dict(WAIT=(9,5,'DOOM - PRECALCULATING, WAIT 6 SECONDS'),FOR=(11,14,' FOR THE CBM 8096 '),PRESS=(13,13,' PRESS SPACE TO PLAY '),HELP1=(19,1,'W/S WALK  A/D TURN  Q/E SIDESTEP  SPACE FIRE'),HELP2=(20,1,'SPACE OPENS DOORS, TOO.   JOYSTICKS WELCOME.'),
- HELP3=(21,1,'FIND THE KEY. FIND THE EXIT.'),WON1=(6,17,'E1M1 IS CLEAR.'),WON2=(10,16,'KILLS      OF'),WON3=(12,16,'TIME      :'),WON4=(15,14,'PRESS SPACE TO PLAY'),
- BAR1=(20,0,'AMMO'),BAR2=(20,11,'LIFE'),BAR3=(20,34,'ARMOR'))
-P.update(TXPL=[columns.row(0,r)+c&255 for r,c,_ in TX.values()],TXPH=[columns.row(0,r)+c>>8 for r,c,_ in TX.values()],KEYT=[0xda]+[c|128 for c in sc('KEY')],
- DIGS=[v for d in art.digits()+[[[32]*3]*3] for r in d for v in r],FACES=[v for f in art.faces() for r in f for v in r],FACO=[24*i for i in range(5)])
+TX=dict(WAIT=(21,8,'PRECALCULATING, WAIT 8 SECONDS'),FOR=(11,14,' FOR THE CBM 8096 '),PRESS=(13,13,' PRESS SPACE TO PLAY '),HELP1=(20,1,'W/S WALK  A/D TURN  Q/E SIDESTEP  SPACE FIRE'),HELP2=(21,1,'SPACE OPENS DOORS, TOO.   JOYSTICKS WELCOME.'),
+ HELP3=(22,1,'FIND THE KEY. FIND THE EXIT.'),WON1=(6,17,'E1M1 IS CLEAR.'),WON2=(10,16,'KILLS      OF'),WON3=(12,16,'TIME      :'),WON4=(15,14,'PRESS SPACE TO PLAY'))
+P.update(TXPL=[columns.row(0,r)+c&255 for r,c,_ in TX.values()],TXPH=[columns.row(0,r)+c>>8 for r,c,_ in TX.values()],KEYT=hud.KEY,LOOK=[0,0,0,0,1,1,0,0,0,0,0,2,2,0,0,0],STILL=[v for r in hud.still() for v in r],
+ DIGS=[v for d in hud.digits() for v in d],FACES=[v for f in hud.faces() for v in f],FACO=[30*i for i in range(8)])
 # labels: a word above a thing or on a door, or its first letter if there is no room
 LAB=['GUARD','IMP','BOSS','MED','SHELL','KEY','ARMOR','DOOR','KEY DOOR','EXIT']; lab=lambda n: LAB.index(n)+1
 P.update(LLEN=[0]+[len(l) for l in LAB],LOFF=[0]+[sum(len(x) for x in LAB[:i]) for i in range(len(LAB))],LTXT=[c for l in LAB for c in sc(l)],
@@ -95,15 +96,15 @@ P.update(LLEN=[0]+[len(l) for l in LAB],LOFF=[0]+[sum(len(x) for x in LAB[:i]) f
 # joysticks: what the four directions mean (1 ahead, 2 back, 4 and 8 turn, 16 and 32 sidestep, 64 fire)
 fire=lambda n,a: 64|a&~3 if n&3==3 else a                    # two-stick wiring: fire pulls up and down at once
 P.update(JMAIN=[fire(n,n) for n in range(16)],JSIDE=[fire(n,n&3|(n&12)<<2) for n in range(16)],JSI=[(n&3)<<2|n>>2 for n in range(16)])
-ART=dict(SPRD=SPR,LOGO=[v for r in art.logo(96,18) for v in r],GUND=[v for g in art.gun() for r in g for v in r])
+ART=dict(SPRD=SPR,GUND=[v for g in art.gun() for r in g for v in r])
 # ---- memory
 zp='''p1,2 p2,2 p3,2 p4,2 mlo mq dl dh tl th oxl oxh oyl oyh dxl dxh dyl dyh sdx sdy ssin scos
 rl rh fl fh f8 rs vtx cnt t0 t1 t2 t3 t4 t5 t6 hm m1l m1h m2l m2h apl aph afl afh ap,2 ap2,2 bp,2 bp2,2 qa lu,2 uul uuh eol eoh
 wch vctl yb yu yl ya yz ve eu,2 ed,2 e3,2 e4,2 wcp,2 seam pk hc hf wo fa act odd fch_
 sec wi wend wbeg wst ncov lpl lod lodc latc quiet cmask xl lbn wx1 wx2 xs xe nsec open qh qt ne ncl grp frame ang page flip since
-pxl pxh pyl pyh psec ez keys kt tick ltick dt csec crad ddl ddh frb,2 tp,2 q0,2 nn dx8 dy8 lt1 cp ul uh usl ush r0 r1 thing tfl tfh tfx anl anh stp0 stp1 ftop sx1 sx2 vm,18 msg,2 klat know'''
-FREEL=92; T1N=(392-280+FREEL)*51                          # cycles from the interrupt to line FREEL ; pages of the timer 88 lines after it
-syms=dict(CTL=0xe4,T1N=T1N,T1S=(T1N-88*51>>8)+1); a=2
+pxl pxh pyl pyh psec ez keys kt tick ltick dt csec crad ddl ddh frb,2 tp,2 q0,2 nn dx8 dy8 lt1 cp ul uh usl ush r0 r1 thing tfl tfh tfx anl anh stp0 stp1 ftop sx1 sx2 vm,18 msg,2 klat know st shp bmd bmx bank boot bcnt bbusy ltp,2 lsd lwt ldt lcur lnxt melt lp lc lh lold lnew lre'''
+FREEL=92                                                   # the page being shown may be cleared from this line on
+syms=dict(CTL=0xe4,T318=cyc(288,318)-41,T45=cyc(318,392+45),T148=cyc(45,148)-5,LATEH=-(-(45+392-387)*51//256),FREEH=int((148-FREEL)*51/256),NONH=16|1008>>8,NONL=1008&255,DRIP=0x300,BAR=columns.BAR,BARH=16|864>>8,BARL=864&255,CAMMO=hud.AMMO,CHEALTH=hud.HEALTH,CARMOR=hud.ARMOR,CFACE=hud.FACE,CKEY=hud.KEYX); a=2
 for z in zp.split():
     n,_,l=z.partition(','); l=int(l or 1)
     syms[n]=a; a+=l
@@ -111,7 +112,7 @@ assert a<=256,hex(a); print('zero page up to %02x'%a)
 for i,n in enumerate(('SQ1L','SQ1H','SQ2L','SQ2H')): syms[n]=0x7800+512*i        # quarter squares
 a=WORK=0x6e00
 NENT=14; NT0=len(level.THINGS); NT=NT0+8
-VARL=[(k,1) for k in 'vars sdur sfr sfd sfp sfn dbl scx twk tht tzz top bot nrow wid lx rx vsl vsh seen nlist tgt mdt pdt alert health ammo armor key dead won hud ouch kills gunt usek ukey fwall chit msgt nuke frac secs mins any boom vend'.split()]
+VARL=[(k,1) for k in 'vars sdur sfr sfd sfp sfn dbl scx twk tht tzz top bot nrow wid lx rx vsl vsh seen nlist tgt mdt pdt alert health ammo armor key dead won hud ouch kills gunt usek ukey fwall chit msgt nuke frac secs mins any boom lamm lhea larm lfac vend'.split()]
 for n,l in (('tops',48),('bots',48),('VS',128),('VFLG',128),('VCOL',128),('PC',5),('PL',5),('QC',5),('QL',4),('close',1),('touch',1),('QS',40),('QA',40),('QB',40),('QO',40),*[(k,NENT) for k in 'ENR ETOP EBOT EWID ELX ETH ECL EXS EXE EKEY ORD'.split()],('LBI',4),('LBS',4),('LBE',4),('CLT',256),('CLB',256),('SHEAD',len(S)),('TNEXT',NT),('GCL',12),('GCH',12),('inj',1),('joyr',1),('joym',1),('seed',1),('psave',5),('oldp',5),*VARL,*[(k,NT) for k in 'txl txh tyl tyh tsec ttyp tst ttm thp tvis tvx tvy tz'.split()],('SCNT',len(S)),('dst',8),('dtm',8)): syms[n]=a; a+=l
 print('work ram up to %04x'%a); assert a<=0x7800,hex(a)
 sx,sy=38,122; syms.update(WORK=WORK,NLOOP=22,STX=sx,STY=sy,STS=level.where(sx,sy),KN=len(keys),NT=NT,NT0=NT0,NENT=NENT,NMONS=sum(t[0]<4 for t in level.THINGS),NBAR=sum(t[0]==8 for t in level.THINGS),NS=len(S),ND=len(doors),NV=len(vs),P0=columns.PAGE[0],P1=columns.PAGE[1],**{'TX_'+k:i for i,k in enumerate(TX)},NMON=sum(t[0]<4 for t in level.THINGS),SWITCH=[i for i,w in enumerate(W) if w['sw']][0],
@@ -155,12 +156,17 @@ P.update(VTL=[v[0]&255 for v in VT],VTH=[v[0]>>8 for v in VT],VTB=[v[1] for v in
 P['WCL']=[EXT['WCT']+NWC*w['t']+44*w['lit']&255 for w in W]; P['WCH_']=[EXT['WCT']+NWC*w['t']+44*w['lit']>>8 for w in W]
 del P['WTX']
 # pictures: the fourth block, loaded as two characters to a byte
-ex=0xc000; PAL=[]
+ex=0xc000; PAL=[]; CELLS={}
+ext('STRIP',960); nib=words.nibbles(); P.update(WORDS=[2*v for v in words.WORDS],SBL=[EXT['STRIP']+120*i&255 for i in range(8)],SBH=[EXT['STRIP']+120*i>>8 for i in range(8)],QUADT=art.QUAD)
 for i,(k,v) in enumerate(ART.items()):
     pal=sorted(set(v)); assert len(pal)<=16; PAL+=pal+[0]*(16-len(pal)); v+=[pal[0]]*(len(v)&1)
     if k=='GUND': EXT[k]=syms[k]=0xf200                     # only until the gun is code
     else: ext(k,len(v))
-    ART[k]=[pal.index(x)|pal.index(y)<<4 for x,y in zip(v[::2],v[1::2])]; syms['d_'+k]=ART[k]
+    n=[pal.index(x) for x in v]; o=[]; c=0; assert len(pal)<15; CELLS[k]=len(n)
+    while c<len(n):
+        r=next((q for q in range(1,19) if c+q==len(n) or n[c+q]!=n[c]),19)
+        o+=[15,r-4,n[c]] if r>3 else [n[c]]; c+=r if r>3 else 1
+    o+=[0]*(len(o)&1); ART[k]=[x|y<<4 for x,y in zip(o[::2],o[1::2])]; syms['d_'+k]=ART[k]
 for v in range(12):                                         # picture * 4 + sway * 2 + page
     a=EXT['GUND']+234*(v//4); c=columns.row(v&1,10)+11+(v>>1&1)
     for n,x in(('GVPL',a&255),('GVPH',a>>8),('GVAL',c&255),('GVAH',c>>8)): P.setdefault(n,[]).append(x)
@@ -215,6 +221,7 @@ def m_pics(): return ' lda #CTL+8                ; pictures in\n sta $fff0\n'
 def m_open(*a): return ' lda #8\n'+''.join(f' sta tops+{i}\n' for i in range(48))+' lda #152\n'+''.join(f' sta bots+{i}\n' for i in range(48))
 def m_loops(): return columns.loops()
 LUGEN=''' lda #CTL                  ; logarithm of cos a + x sin a for 191 angles and 48 columns
+ sta bank
  sta $fff0
  lda #0
  sta p2
@@ -273,6 +280,100 @@ lg7: inx
  cpx #191
  bne lg1
 '''
+def m_boot():
+    """letters first, then the interrupts: the title is alive while the tables are calculated"""
+    o=''.join(f' lda #{b}\n sta $fff0\n lda #<irqram\n sta $fffe\n lda #>irqram\n sta $ffff\n' for b in(0xe0,0xe8))
+    return o+f""" lda #$e8
+ sta $fff0
+ lda #<I_NIB
+ sta p1
+ lda #>I_NIB
+ sta p1+1
+ lda #<STRIP
+ sta p2
+ lda #>STRIP
+ sta p2+1
+ lda #0
+ sta t3                    ; which half of the byte
+ lda #48
+ sta t2
+bt1: ldy #0
+ sty t0                    ; the two dots above
+bt2: lda #0
+ cpy #9
+ beq bt4
+ jsr nib
+bt4: sta t1
+ tax
+ lda QUADT,x
+ sta (p2),y
+ txa
+ asl
+ asl
+ and #12
+ ora t0
+ tax
+ lda QUADT,x
+ pha
+ lda t1
+ lsr
+ lsr
+ sta t0
+ tya
+ clc
+ adc #120
+ tay
+ pla
+ sta (p2),y
+ tya
+ sec
+ sbc #120
+ tay
+ iny
+ cpy #10
+ bne bt2
+ lda #10
+ dec t2
+ beq bt6
+ ldx t2
+ cpx #36
+ beq bt5
+ cpx #24
+ beq bt5
+ cpx #12
+ bne bt5a
+bt5: lda #130
+bt5a: clc
+ adc p2
+ sta p2
+ bcc bt1
+ inc p2+1
+ bne bt1
+bt6: lda #1
+ sta boot
+ sta bcnt
+ lda #60
+ sta lwt
+ ldy #0
+ jsr letters
+ lda #$e0
+ sta bank
+ sta $fff0
+ ldy #TX_WAIT
+ jsr say
+ lda #$40
+ sta $e84b
+ lda #$7f
+ sta $e84e
+ lda #$c0
+ sta $e84e
+ lda $e812
+ cli
+bt7: lda tick
+ beq bt7
+ ldx #0
+ jsr mode
+"""
 def m_init():
     """fills the tables that are computed here or kept in the extra memory"""
     o=' lda #<irqram\n sta $fffe\n lda #>irqram\n sta $ffff\n'
@@ -281,9 +382,9 @@ def m_init():
         if h: o+=fill(EXT[n],h,d[0])
         if e>h: o+=copy(f'I_{n}',EXT[n]+h,e-h)
         if e<len(d): o+=fill(EXT[n]+e,len(d)-e,d[-1])
-    o+=' lda #$e8\n sta $fff0\n lda #<irqram\n sta $fffe\n lda #>irqram\n sta $ffff\n'
-    for i,(n,d) in enumerate(ART.items()): o+=f' lda #{16*i}\n sta t2\n'+copy(f'I_{n}',EXT[n],len(d),'iunp')
-    o+=' lda #$e0\n sta $fff0\n'
+    o+=' lda #$e8\n sta bank\n sta $fff0\n lda #<irqram\n sta $fffe\n lda #>irqram\n sta $ffff\n'
+    for i,(n,d) in enumerate(ART.items()): o+=f' lda #{16*i}\n sta t2\n'+copy(f'I_{n}',EXT[n],EXT[n]+CELLS[n],'iunp')
+    o+=' lda #$e0\n sta bank\n sta $fff0\n'
     for t in range(4):
         at=0
         for b in range(1,5): l=dark.count(b); o+=fill(EXT['WCT']+NWC*t+at,l,STY[t][b]); at+=l
@@ -336,47 +437,66 @@ iq4: lda SQ1L,x
 def copy(a,b,n,f='icopy'):
     return f' lda #<{a}\n sta p1\n lda #>{a}\n sta p1+1\n lda #{b&255}\n sta p2\n lda #{b>>8}\n sta p2+1\n lda #{n&255}\n sta t0\n lda #{n>>8}\n sta t1\n jsr {f}\n'
 def fill(b,n,v): return f' lda #{b&255}\n sta p2\n lda #{b>>8}\n sta p2+1\n lda #{n&255}\n sta t0\n lda #{n>>8}\n sta t1\n lda #{v}\n jsr ifill\n'
-src=open('game.s').read()+open('engine.s').read()+open('things.s').read()
+src=open('game.s').read()+open('engine.s').read()+open('things.s').read()+open('logo.s').read()
 src=re.sub(r'^@(\w+)(.*)$',lambda m:globals()['m_'+m[1]](*m[2].split()),src,flags=re.M)
 src=" .word nxt,10\n .byte $9e\n .byte 49,48,54,48,0\nnxt: .word 0\n .org 1060\n"+src
 for k in T: src+=f' .align 256\n{k}: .data d_{k}\n'
 src+=' .align 256\n'
 for p in(0,1): src+=f' .align 256\nSPC{p}:'+''.join(f' .byte $a4,vm+{r},$b1,tp,$f0,3,$9d,<{columns.row(p,r+1)},>{columns.row(p,r+1)}\n' for r in range(18))+' .byte $60\n'
 src+='SPCH: .byte >SPC0,>SPC1\n'
-src+="""iunp: ldy #0               ; two characters from each byte
- lda (p1),y
- pha
- and #15
- ora t2
- tax
- lda PAL,x
- sta (p2),y
- pla
+src+=''.join(f'M_{k}: .byte '+','.join(map(str,sc(v)))+',0\n' for k,v in MSG.items())
+for k in P: syms['d_'+k]=P[k]
+tab=lambda n,l:n+'L: .byte '+','.join('<'+x for x in l)+'\n'+n+'H: .byte '+','.join('>'+x for x in l)+'\n'
+src+='TABLES:\n'
+src+=''.join(f'X_{k}: .byte '+','.join(map(str,sc(v[2])))+',0\n' for k,v in TX.items())+tab('TXT',['X_'+k for k in TX])+tab('MSG',['M_'+k for k in MSG])+tab('FRM',[f'SPRD+{280*i}' for i in range(len(FR_))])+''
+syms['d_NIB']=[x|y<<4 for x,y in zip(nib[::2],nib[1::2])]
+EXTI=['NIB']+[n for n,_ in IMG]+list(TMP)
+for n,d in TMP.items(): syms['d_'+n]=d
+HELP="""; the next half byte
+nib: ldx #0
+ lda (p1,x)
+ ldx t3
+ beq ni1
+ dec t3
  lsr
  lsr
  lsr
  lsr
- ora t2
- tax
- lda PAL,x
- iny
- sta (p2),y
  inc p1
- bne iu1
+ bne ni2
  inc p1+1
-iu1: lda p2
+ni2: rts
+ni1: inc t3
+ and #15
+ rts
+; characters in half bytes, up to address t0. 15, n, character: n+4 times the same one
+iunp: ldy #0
+ sty t3
+iu0: lda #1
+ sta t4
+ jsr nib
+ cmp #15
+ bne iu1
+ jsr nib
  clc
- adc #2
- sta p2
- bcc iu2
- inc p2+1
-iu2: lda t0
+ adc #4
+ sta t4
+ jsr nib
+iu1: ora t2
+ tax
+ lda PAL,x
+iu2: sta (p2),y
+ inc p2
  bne iu3
- dec t1
-iu3: dec t0
- lda t0
- ora t1
- bne iunp
+ inc p2+1
+iu3: dec t4
+ bne iu2
+ lda p2
+ cmp t0
+ bne iu0
+ lda p2+1
+ cmp t1
+ bne iu0
  rts
 icopy: ldy #0
 ic1: lda (p1),y
@@ -409,14 +529,7 @@ if3: dec t0
  bne if1
  rts
 """
-src+=''.join(f'M_{k}: .byte '+','.join(map(str,sc(v)))+',0\n' for k,v in MSG.items())
-for k in P: syms['d_'+k]=P[k]
-tab=lambda n,l:n+'L: .byte '+','.join('<'+x for x in l)+'\n'+n+'H: .byte '+','.join('>'+x for x in l)+'\n'
-src+='TABLES:\n'
-src+=''.join(f'X_{k}: .byte '+','.join(map(str,sc(v[2])))+',0\n' for k,v in TX.items())+tab('TXT',['X_'+k for k in TX])+tab('MSG',['M_'+k for k in MSG])+tab('FRM',[f'SPRD+{280*i}' for i in range(len(FR_))])+''
-EXTI=[n for n,_ in IMG]+list(TMP)
-for n,d in TMP.items(): syms['d_'+n]=d
-src+='IMAGE:\n'+''.join(f'I_{n}: .data d_{n}\n' for n in [*ART,*EXTI])
+src+='IMAGE:\n'+m_boot()+m_init()+' jmp gs\n'+HELP+''.join(f'I_{n}: .data d_{n}\n' for n in [*ART,*EXTI])
 for n,d in IMG: syms['d_'+n]=d[ENDS[n][0]:ENDS[n][1]]
 def place(fill,rest):      # tables go into the gaps before code and tables that must begin with a page, the others to the mark TABLES
     i=iter(range(99)); tab=lambda L: ''.join(f'{k}: .data d_{k}\n' for k in L)
@@ -429,6 +542,6 @@ for n in range(99):
     for k in left[:]:
         if len(P[k])<=room: fill.setdefault(n,[]).append(k); left.remove(k); room-=len(P[k])
 code,sy=assemble(place(fill,left),0x401,syms); end=0x401+len(code)
-assert sy['start']==1060,sy['start']; print('program up to %04x, load image up to %04x'%(sy['IMAGE'],end)); assert sy['IMAGE']+348<=WORK and len(columns.LOOPS)==sy['NLOOP'] and all(code[sy[l+'r']+1-0x401]>128 for l in columns.LOOPS) and end<=0x8000,(hex(sy['IMAGE']),hex(end))
+assert sy['start']==1060,sy['start']; assert len({sy[k]>>8 for k in('iv','i318','i45','i148','irow')})==1; print('program up to %04x, load image up to %04x'%(sy['IMAGE'],end)); assert sy['IMAGE']+348<=WORK and len(columns.LOOPS)==sy['NLOOP'] and all(code[sy[l+'r']+1-0x401]>128 for l in columns.LOOPS) and end<=0x8000,(hex(sy['IMAGE']),hex(end))
 open(OUT+'.prg','wb').write(b'\x01\x04'+code)
 open(OUT+'.lbl','w').write(''.join(f'al {v:06x} .{k}\n' for k,v in sorted(sy.items()) if isinstance(v,int)))

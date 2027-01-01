@@ -7,7 +7,7 @@ def lib():
     so=os.path.join(d,'sim-%x.so'%(os.stat(src).st_mtime_ns))
     if not os.path.exists(so): t=so+'.%d'%os.getpid(); subprocess.run(['cc','-O2','-w','-shared','-fPIC','-o',t,src],check=True); os.rename(t,so)
     L=ctypes.CDLL(so); L.run.argtypes=[ctypes.c_void_p,ctypes.c_uint64]; L.setup.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_uint64]
-    L.peek.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.peek.restype=ctypes.c_uint8; L.poke.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.regs.argtypes=[ctypes.c_void_p]; L.key.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.port.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.tears.argtypes=[ctypes.c_void_p]+[ctypes.POINTER(ctypes.c_int)]*2; L.tears.restype=ctypes.c_uint64; return L
+    L.peek.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.peek.restype=ctypes.c_uint8; L.poke.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.regs.argtypes=[ctypes.c_void_p]; L.key.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.port.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.tears.argtypes=[ctypes.c_void_p]+[ctypes.POINTER(ctypes.c_int)]*2; L.tears.restype=ctypes.c_uint64; L.shown.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.framelen.argtypes=[ctypes.c_void_p]; L.caught.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.caught.restype=ctypes.POINTER(ctypes.c_uint8*48); L.span.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*3; return L
 class Head(ctypes.Structure):
     _fields_=[('ram',ctypes.c_uint8*0x8000),('scr',ctypes.c_uint8*0x800),('ext',ctypes.c_uint8*0x10000),('io',ctypes.c_uint8*0x800),('crtc',ctypes.c_uint8*18),
      *[(k,ctypes.c_uint8) for k in 'ctrl a x y s p irq idx pad'.split()],('pc',ctypes.c_uint16),('pad2',ctypes.c_uint8*2),('cyc',ctypes.c_uint64),('nexti',ctypes.c_uint64),('period',ctypes.c_uint64),
@@ -39,11 +39,20 @@ class Sim:
     def port(s,v): s.L.port(s.p,v)
     def view(s):
         """the characters on the screen now, row by row, as the video chip shows them"""
-        r=s.m.crtc; w=r[1]*2 or 80; h=r[6] or 25; a=((r[12]&3)<<8|r[13])*2; return [bytes(s.m.scr[a+w*y+x&0x7ff] for x in range(w)) for y in range(h)]
+        a=864*s['shp']; return [bytes(s.m.scr[x:x+48]) for x in [*range(a,a+864,48),*range(1728,2016,48)]]
     def tears(s):
         """(characters changed on the page being shown before the beam had passed them, by which address last, on which line). counts from the last zero()"""
         a,b=ctypes.c_int(),ctypes.c_int(); n=s.L.tears(s.p,a,b); return n-s.t0,s.name(a.value) if n>s.t0 else '',b.value
-    def shot(s,fn): from_rows(s.view(),fn)
+    def shot(s,fn):
+        from t import picture; picture(s.view(),fn,s['bmd']==0)
+    def writes(s):
+        """on which lines of the video frame (0: the view begins) the registers of the video chip were written, for every value: earliest and latest"""
+        o={}
+        for r in(4,5,6,7,9,12,13):
+            for v in range(256):
+                h=s.L.span(s.p,r,v,1)
+                if h: o[f'R{r}={v}']=(round(s.L.span(s.p,r,v,0)/51,1),round(h/51,1))
+        return o
     # ---- profile
     def zero(s):
         s.t0+=s.tears()[0]
@@ -56,7 +65,3 @@ class Sim:
             if acc[pc]: k=L[i][1] if i>=0 else '?'; o[k]=o.get(k,0)+acc[pc]
         return o
     def subs(s): return {k:(s.m.inc[v],s.m.calls[v]) for k,v in s.l.items() if 0x400<=v<0x10000 and s.m.calls[v]}
-def from_rows(rows,fn):
-    from t import GL
-    o=b''.join(GL[c][y*8:y*8+8] for r in rows for y in range(8) for c in r); w=len(rows[0])*8
-    p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','gray','-s',f'{w}x{len(rows)*8}','-i','-','-vf',f'scale={w*2}:{len(rows)*32}:flags=neighbor',fn],stdin=subprocess.PIPE); p.communicate(o)

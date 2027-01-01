@@ -88,50 +88,16 @@ def gun():
         return render(B,w,h,W,H,out=1)
     return [g(0,0),g(0,1),g(2.5,0)]
 QUAD=[0x20,0x7e,0x7c,0xe2,0x7b,0x61,0xff,0xec,0x6c,0x7f,0xe1,0xfb,0x62,0xfc,0xfe,0xa0]   # bits: 1 top left, 2 top right, 4 bottom left, 8 bottom right
-def quads(rows):
-    h=len(rows)//2*2; w=max(map(len,rows)); w+=w&1; b=[[c not in ' .' for c in r.ljust(w)] for r in rows]
-    return [[QUAD[b[y][x]|b[y][x+1]<<1|b[y+1][x]<<2|b[y+1][x+1]<<3] for x in range(0,w,2)] for y in range(0,h,2)]
-DIG=["####.|##.##|##.##|##.##|##.##|####.","..##.|.###.|..##.|..##.|..##.|.####","####.|...##|.###.|##...|##...|#####","####.|...##|.###.|...##|...##|####.",
- "##.##|##.##|#####|...##|...##|...##","#####|##...|####.|...##|...##|####.",".###.|##...|####.|##.##|##.##|.###.","#####|...##|..##.|..##.|.##..|.##..",
- ".###.|##.##|.###.|##.##|##.##|.###.",".###.|##.##|.####|...##|...##|.###.",".....|.....|.....|.....|.....|.....","##..#|...#.|..#..|.#...|#..##|....."]
-def digits(): return [quads(d.replace('|','.|').split('|')) for d in DIG]
-FACE=[   # 16 x 6 dots: healthy, hurt, badly hurt, dead, grin
- "  ############  | ##############| ##  ####  ####| ##############| ####......####|  ############  ",
- "  ############  | ###.##########| ##  ####  ####| #######.######| #####....#####|  ####.#######  ",
- "  ##.###.#####  | #.##.####.####| ##.#.##  ##.##| ####.#..######| #####.###.####|  ###.####.###  ",
- "                |  ############  | ##.#.##.#.####| ###.####.#####| ####......####|  ############  ",
- "  ############  | ##############| ##  ####  ####| ##############| ##..........##|  ####....####  "]
-def faces(): return [quads(f.split('|')) for f in FACE]
-def logo(W=160,H=22):
-    """four slanted block letters, drawn at W x H dots, two by two to a cell"""
-    g=[[' ']*W for _ in range(H)]
-    def inside(L,x,y):       # one letter, x 0..34, y 0..21
-        if L=='D': return 0<=x<33-max(0,(5-y))*1.6-max(0,(y-14))*1.9 and not(9<=x<23 and 5<=y<15) 
-        if L=='O': return max(0,5-y)*1.6+max(0,y-14)*1.4<=x<34-max(0,5-y)*1.6-max(0,y-14)*1.4 and not(10<=x<24 and 5<=y<15)
-        if L=='M':
-            d=abs(x-17); return (d>8.5 or (y<d*1.0*-1+17 and y>8-d*.9) ) and d<=17.5 and not(d>8.5 and y>21-(17.5-d)*1.0 and 0)
-    for i,(L,ox) in enumerate((('D',6),('O',43),('O',81),('M',119))):
-        for y in range(H):
-            for x in range(W):
-                u=(x+.5)*160/W-.5-ox; v=(y+.5)*22/H-.5
-                if 0<=u<=35 and inside(L,u,v): g[y][x]='#'
-    for y in range(H):            # a crack of darkness through the metal
-        for x in range(W):
-            if y==round((12.5+1.2*math.sin(x*160/W*.35))*H/22-.5): g[y][x]=' '
-    return quads([''.join(r) for r in g])
 if __name__=='__main__':
     import subprocess,sys
     from t import GL
-    F=sprites(); L=[f for v in F.values() for f in v]; cv=[[0x20]*150 for _ in range(16*3+12+12)]
+    F=sprites(); L=[f for v in F.values() for f in v]; cv=[[0x20]*150 for _ in range(16*3+12)]
     def put(c,r0,c0):
         for r,row in enumerate(c):
             for x,v in enumerate(row):
                 if v: cv[r0+r][c0+x]=v
     for i,f in enumerate(L): put(f,1+16*(i//6),1+22*(i%6))
     for i,f in enumerate(gun()): put(f,49,1+28*i)
-    for i,f in enumerate(faces()): put(f,49,86+9*i)
-    for i,f in enumerate(digits()): put(f,54,86+4*i-(0 if i<11 else 0))
-    put(logo(),60,1)
     o=bytearray()
     for r in cv:
         for y in range(8):

@@ -1792,7 +1792,7 @@ nu2: sta t5
  sty t6
  tya
  bne nu3
- lda #12
+ lda #10
 nu3: jsr digit
  jmp nu3a
 num2: stx t4
@@ -1811,44 +1811,41 @@ nu5: sta t5
  bne nu6
  ldx t6
  bne nu6
- lda #12
+ lda #10
 nu6: jsr digit
  lda t5
-digit: sta t3
+digit: asl
  asl
- asl
+ sta t3
  asl
  clc
  adc t3
  tax
  ldy t4
  lda DIGS+0,x
- sta P0+864+0,y
- sta P1+864+0,y
+ sta BAR+0,y
  lda DIGS+1,x
- sta P0+864+1,y
- sta P1+864+1,y
+ sta BAR+1,y
  lda DIGS+2,x
- sta P0+864+2,y
- sta P1+864+2,y
+ sta BAR+2,y
  lda DIGS+3,x
- sta P0+864+48,y
- sta P1+864+48,y
+ sta BAR+48,y
  lda DIGS+4,x
- sta P0+864+49,y
- sta P1+864+49,y
+ sta BAR+49,y
  lda DIGS+5,x
- sta P0+864+50,y
- sta P1+864+50,y
+ sta BAR+50,y
  lda DIGS+6,x
- sta P0+864+96,y
- sta P1+864+96,y
+ sta BAR+96,y
  lda DIGS+7,x
- sta P0+864+97,y
- sta P1+864+97,y
+ sta BAR+97,y
  lda DIGS+8,x
- sta P0+864+98,y
- sta P1+864+98,y
+ sta BAR+98,y
+ lda DIGS+9,x
+ sta BAR+144,y
+ lda DIGS+10,x
+ sta BAR+145,y
+ lda DIGS+11,x
+ sta BAR+146,y
  iny
  iny
  iny
@@ -1861,78 +1858,108 @@ status: lda ouch
  bcs st0
  lda #0
 st0: sta ouch
- bne st1
- lda #1
- sta hud
 st1: lda hud
- beq st9
+ beq st5
  lda #0
  sta hud
- lda ammo
- ldx #4
+ lda ammo                  ; only what has changed
+ cmp lamm
+ beq st2
+ sta lamm
+ ldx #CAMMO
  jsr num2
- lda health
- ldx #15
- jsr number
- lda armor
- ldx #39
- jsr number
- ldx #0                    ; face
- lda health
- cmp #60
- bcs st2
- inx
- cmp #25
- bcs st2
- inx
-st2: ldy dead
+st2: lda health
+ cmp lhea
  beq st3
- ldx #3
- bne st4
-st3: ldy ouch
- bne st4
- ldy gunt
+ sta lhea
+ ldx #CHEALTH
+ jsr number
+st3: lda armor
+ cmp larm
  beq st4
+ sta larm
+ ldx #CARMOR
+ jsr number
+st4: lda key
+ beq st5
  ldx #4
-st4: lda FACO,x
+stk: lda KEYT+0,x
+ sta BAR+0+CKEY,x
+ lda KEYT+5,x
+ sta BAR+48+CKEY,x
+ lda KEYT+10,x
+ sta BAR+96+CKEY,x
+ dex
+ bpl stk
+st5: lda frame               ; every other picture the face: dead, in pain, firing, badly hurt, hurt
+ lsr
+ bcs st9
+ ldx #5
+ lda dead
+ bne st7
+ ldx #7
+ lda ouch
+ bne st7
+ dex
+ lda gunt
+ bne st7
+ ldx #4
+ lda health
+ cmp #25
+ bcc st7
+ dex
+ cmp #60
+ bcc st7
+ lda tick                  ; or well, and now and then it looks around
+ lsr
+ lsr
+ lsr
+ lsr
+ tax
+ lda LOOK,x
+ tax
+st7: cpx lfac
+ beq st9
+ stx lfac
+ lda FACO,x
  tax
  ldy #0
-st5: lda FACES,x
- sta P0+864+25,y
- sta P1+864+25,y
- lda FACES+8,x
- sta P0+864+73,y
- sta P1+864+73,y
- lda FACES+16,x
- sta P0+864+121,y
- sta P1+864+121,y
+st8: lda FACES+0,x
+ sta BAR+0+CFACE,y
+ lda FACES+5,x
+ sta BAR+48+CFACE,y
+ lda FACES+10,x
+ sta BAR+96+CFACE,y
+ lda FACES+15,x
+ sta BAR+144+CFACE,y
+ lda FACES+20,x
+ sta BAR+192+CFACE,y
+ lda FACES+25,x
+ sta BAR+240+CFACE,y
  inx
  iny
- cpy #8
- bne st5
- lda key
- beq st9
- ldx #3
-st6: lda KEYT,x
- sta P0+864,x
- sta P1+864,x
- dex
- bpl st6
+ cpy #5
+ bne st8
 st9: rts
-bar: jsr clrbar
- ldy #TX_BAR1
- jsr say
- ldy #TX_BAR2
- jsr say
- ldy #TX_BAR3
- jsr say
- lda #1
- sta hud
- rts
+bar: ldx #143
+ba0: lda STILL,x
+ sta BAR,x
+ lda STILL+144,x
+ sta BAR+144,x
+ dex
+ cpx #255
+ bne ba0
+ stx lamm                  ; draw all of it
+ stx lhea
+ stx larm
+ stx lfac
+ stx hud
+ ldx #1
+ jmp mode
 clrbar: ldx #143
  lda #32
-ba1: sta P0+864,x
- sta P1+864,x
+ba1: sta BAR,x
+ sta BAR+144,x
  dex
  cpx #255
  bne ba1
@@ -1952,7 +1979,10 @@ sa1: lda (tp),y
  sta (q0),y
  iny
  bne sa1
-sa2: lda q0
+sa2: lda q0+1              ; the status bar is there only once
+ cmp #>BAR
+ bcs sa4
+ lda q0
  clc
  adc #<P1-P0
  sta q0
@@ -1986,9 +2016,10 @@ sound: lda sdur
  bne so_1
  lda #0
  sta $e84a
+ lda #$40                  ; (bit 6: timer 1 runs by itself)
  sta $e84b
  rts
-so_1: lda #$10
+so_1: lda #$50
  sta $e84b
  lda sfr
  clc

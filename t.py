@@ -3,6 +3,13 @@ import os,re,socket,struct,subprocess,time,random
 X='/Applications/vice-arm64-gtk3-3.10/bin/xpet'
 CG=open('/Applications/vice-arm64-gtk3-3.10/VICE.app/Contents/Resources/share/vice/PET/characters-2.901447-10.bin','rb').read()
 GL=[bytes((255 if (b^(255 if c&128 else 0))>>(7-i)&1 else 0) for b in CG[(c&127)*8:(c&127)*8+8] for i in range(8)) for c in range(256)]
+def pixels(rows,title=False):
+    """24 rows of 48 characters -> 176 lines of 384 pixels: 18 rows of the view, four empty lines, and the status bar. that one has rows of
+    four lines, which show the upper half of their characters: five of them and a normal one in the game, one and three normal ones on the title"""
+    px=lambda r,h: b''.join(GL[c][y*8:y*8+8] for y in range(h) for c in r)
+    return b''.join(px(r,8) for r in rows[:18])+bytes(4*384)+b''.join(px(r,4 if i<(1 if title else 5) else 8) for i,r in enumerate(rows[18:22 if title else 24]))
+def picture(rows,fn,title=False):
+    p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','gray','-s','384x176','-i','-','-vf','scale=768:704:flags=neighbor','-frames:v','1',fn],stdin=subprocess.PIPE); p.communicate(pixels(rows,title))
 class Pet:
     def __init__(s,prg='doom',label='frame_',args=('+sound','-warp')):
         s.l={x.split('.')[-1]:int(x.split()[1],16) for x in open(prg+'.lbl').read().split('\n') if x}
@@ -34,10 +41,10 @@ class Pet:
     def __getitem__(s,k): return s.rd(k)[0]
     def clock(s):      # frame time by the running tick counter
         return s['tick']
-    def view(s):       # the picture finished last, 21 rows of 48 characters. until it is shown it is on the page being drawn on
-        a=0x8000+48*21*(s['page']^(s['flip']!=1)); d=s.rd(a,48*21); return [d[i:i+48] for i in range(0,len(d),48)]
+    def view(s):       # the picture finished last: 18 rows of 48 characters and the 6 of the status bar. until it is shown it is on the page being drawn on
+        a=0x8000+48*18*(s['page']^(s['flip']!=1)); d=s.rd(a,48*18)+s.rd(0x8000+48*36,48*6); return [d[i:i+48] for i in range(0,len(d),48)]
     def shot(s,fn):
-        from sim import from_rows; from_rows(s.view(),fn)
+        picture(s.view(),fn,s['bmd']==0)
     def close(s):
         try: os.killpg(s.p.pid,9)
         except OSError: pass

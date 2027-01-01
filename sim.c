@@ -6,7 +6,7 @@
 typedef uint8_t u8; typedef uint16_t u16; typedef uint64_t u64;
 typedef struct { u8 ram[0x8000],scr[0x800],ext[0x10000],io[0x800],crtc[18],ctrl,a,x,y,s,p,irq,idx,pad; u16 pc; u8 pad2[2];
  u64 cyc,nexti,period,acc[0x10000],hit[0x10000],inc[0x10000],calls[0x10000]; u8 brk[0x10000];
- u64 t0[512]; u16 tgt[512]; u8 sp0[512]; int depth; u64 t1,fs,tears; int t1on,latch; u16 pc0,tpc; int tline; u8 kb[16],port; } M;
+ u64 t0[512]; u16 tgt[512]; u8 sp0[512]; int depth; u64 t1,fs,tears; int t1on,t1arm,latch; u16 pc0,tpc; int tline; u8 kb[16],port,ier; int lo[18][256],hi[18][256]; u64 nl; int ch,yc,adj,ma,row,de,line,lost,len; u16 da[2][600]; u8 dy[2][600],don[2][600],cap[2][600][48]; } M;
 int msize(void){return sizeof(M);}
 static u8 rd(M*m,u16 a){
  if(a<0x8000)return m->ram[a];
@@ -14,28 +14,43 @@ static u8 rd(M*m,u16 a){
  if((m->ctrl&0x40||!(m->ctrl&0x80))&&a>=0xe800&&a<0xf000){
   if(a==0xe812){m->irq=0;return ~m->kb[m->io[0x10]&15];}
   if(a==0xe84f)return m->port;
-  if(a==0xe840)return (m->nexti-m->cyc>m->period-1000)?0xdf:0xff;
+  if(a==0xe840)return m->line<16?0xdf:0xff;
   if(a==0xe881)return m->idx<18?m->crtc[m->idx]:0;
-  if(a==0xe844){m->t1on=0;return m->t1-m->cyc;}
-  if(a==0xe845)return (m->t1-m->cyc)>>8;
-  if(a==0xe84d)return m->t1on&&m->cyc>=m->t1?0x40:0;
+  if(a==0xe844){m->t1on&=~2;return m->t1-m->cyc-4;}
+  if(a==0xe845)return (m->t1-m->cyc-4)>>8;
+  if(a==0xe84d)return m->t1on&2?0x40:0;
   return m->io[a&0x7ff];}
  if(m->ctrl&0x80)return a<0xc000?m->ext[(m->ctrl&4?0x4000:0)+(a-0x8000)]:m->ext[0x8000+(m->ctrl&8?0x4000:0)+(a-0xc000)];
  return 0x60; }
+/* one scanline of a 6545. da, dy, don: what the lines of a video frame, counted from the sync, have shown */
+static void chip(M*m){ u8*r=m->crtc; int nf=0;
+ if(m->adj>=0){ if(++m->adj>=r[5])nf=1; }
+ else if(m->yc==r[9]){ m->yc=0;m->row+=r[1]; if(m->ch==r[4]){ m->ch=(m->ch+1)&127; if(r[5])m->adj=0; else nf=1; } else m->ch=(m->ch+1)&127; }
+ else m->yc=(m->yc+1)&31;
+ if(nf){ m->adj=-1;m->ch=m->yc=0;m->ma=m->row=(r[12]&3)<<8|r[13];m->de=1; if(m->ma==0||m->ma==432){m->latch=m->ma;m->fs=m->nl;} }
+ if(m->ch==r[6])m->de=0;
+ if(m->ch==r[7]&&m->yc==0&&m->adj<1&&(m->line>16)){ m->irq=1;m->len=m->line;m->line=0;memcpy(m->da[1],m->da[0],sizeof m->da[0]);memcpy(m->dy[1],m->dy[0],600);memcpy(m->don[1],m->don[0],600);memcpy(m->cap[1],m->cap[0],sizeof m->cap[0]);memset(m->don[0],0,600); }
+ if(m->line<600){if(m->de&&m->adj<0)for(int k=0;k<48;k++)m->cap[0][m->line][k]=m->scr[(m->row*2+k)&0x7ff];m->da[0][m->line]=m->row;m->dy[0][m->line]=m->yc;m->don[0][m->line]=m->de&&m->adj<0;}
+ m->line++; m->nl+=r[0]+1; }
+int shown(M*m,int l){return m->don[1][l]?m->da[1][l]<<5|m->dy[1][l]:-1;}
+u8*caught(M*m,int l){return m->cap[1][l];}
+int framelen(M*m){return m->len;}
 static void wr(M*m,u16 a,u8 v){
  if(a<0x8000){m->ram[a]=v;return;}
  if(a==0xfff0){m->ctrl=v;return;}
  if((m->ctrl&0x20||!(m->ctrl&0x80))&&a<0x9000){
-  int o=a&0x7ff,w=m->crtc[1]*2,pg=o>=1008; if(w==48&&m->fs&&o<2016&&(o-1008*pg)/48<18&&pg==(m->latch!=0)){ /* the view, on the page being shown */
-   int line=(int)(m->cyc+m->period-m->fs)/(m->crtc[0]+1); if(line<8*((o-1008*pg)/48+1)&&m->scr[o]!=v){m->tears++;m->tpc=m->pc0;m->tline=line;}}
+  int o=a&0x7ff,w=m->crtc[1]*2,pg=o>=864; if(w==48&&m->fs&&o<1728&&pg==(m->latch!=0)){ /* the view, on the page being shown */
+   int line=(int)(m->cyc-m->fs)/51; if(line<8*((o-864*pg)/48+1)&&m->scr[o]!=v){m->tears++;m->tpc=m->pc0;m->tline=line;}}
   m->scr[o]=v;return;}
  if((m->ctrl&0x40||!(m->ctrl&0x80))&&a>=0xe800&&a<0xf000){
-  if(a==0xe845){m->t1=m->cyc+(m->io[0x44]|v<<8);m->t1on=1;}
-  if(a==0xe880)m->idx=v; else if(a==0xe881){if(m->idx<18){u8*r=m->crtc;r[m->idx]=v;if(r[0]&&r[4]&&r[9])m->period=(r[0]+1)*((r[4]+1)*(r[9]+1)+r[5]);}} else m->io[a&0x7ff]=v; return;}
+  if(a==0xe84e){if(v&0x80)m->ier|=v&0x7f;else m->ier&=~v;}
+  if(a==0xe845){m->t1=m->cyc+5+(m->io[0x44]|v<<8);m->t1on=m->t1arm=1;m->io[0x47]=v;}
+  if(a==0xe844)m->io[0x46]=v; if(a==0xe846)m->io[0x44]=v; if(a==0xe847)m->t1on&=~2;
+  if(a==0xe880)m->idx=v; else if(a==0xe881){if(m->idx<18){u8*r=m->crtc;r[m->idx]=v;if(m->ier&&m->fs){int c=(int)((m->cyc+4-m->fs)%(392*51));int*l=&m->lo[m->idx][v],*h=&m->hi[m->idx][v];if(!*l||c<*l)*l=c;if(c>*h)*h=c;}}} else m->io[a&0x7ff]=v; return;}
  if(m->ctrl&0x80){ if(a<0xc000){if(!(m->ctrl&1))m->ext[(m->ctrl&4?0x4000:0)+(a-0x8000)]=v;} else if(!(m->ctrl&2))m->ext[0x8000+(m->ctrl&8?0x4000:0)+(a-0xc000)]=v; } }
 u8 peek(M*m,int a){int q=m->irq,o=m->t1on;u8 v=rd(m,a);m->irq=q;m->t1on=o;return v;}
 void poke(M*m,int a,int v){wr(m,a,v);}
-void setup(M*m,int pc,u64 period){memset(m,0,sizeof *m);m->pc=pc;m->s=0xff;m->p=0x34;m->period=period;m->nexti=period;m->port=0xff;}
+void setup(M*m,int pc,u64 period){memset(m,0,sizeof *m);m->pc=pc;m->s=0xff;m->p=0x34;m->period=period;m->port=0xff;m->adj=-1;{static const u8 k[14]={49,40,41,15,40,3,25,33,0,7,0,0,16,0};memcpy(m->crtc,k,14);}}
 void key(M*m,int row,int bits){m->kb[row&15]=bits;}        /* keys held down in a row of the keyboard */
 void port(M*m,int v){m->port=v;}                          /* lines of the user port */
 #define NZ(v) (m->p=(m->p&0x7d)|((v)&0x80)|((v)?0:2))
@@ -53,9 +68,9 @@ static const u8 CY[256]={
 int run(M*m,u64 max){
  u64 end=m->cyc+max; int first=1;
  while(1){
-  if(m->cyc>=m->nexti){m->irq=1;m->fs=m->nexti+m->period-m->crtc[7]*(m->crtc[9]+1)*(m->crtc[0]+1);m->nexti+=m->period;} /* vertical sync */
-  if(m->fs&&m->cyc>=m->fs){m->latch=(m->crtc[12]&3)<<8|m->crtc[13];m->fs+=m->period;}                                /* the next picture begins */
-  if(m->irq&&!(m->p&4)){
+  while(m->cyc>=m->nl)chip(m);
+  if(m->t1arm&&m->cyc>=m->t1){ m->t1on|=2; if(m->io[0x4b]&0x40)m->t1+=(m->io[0x46]|m->io[0x47]<<8)+2; else m->t1arm=0; }  /* (io 46, 47: the latches) */
+  if((m->irq||(m->ier&0x40&&m->t1on&2))&&!(m->p&4)){
    PUSH(m->pc>>8);PUSH(m->pc);PUSH((m->p&~0x10)|0x20);m->p|=4;m->cyc+=7;
    if(m->ctrl&0x80)m->pc=rd16(m,0xfffe); else {PUSH(m->a);PUSH(m->x);PUSH(m->y);m->pc=rd16(m,0x90);m->cyc+=29;}
    if(m->depth<511){m->tgt[m->depth]=m->pc;m->t0[m->depth]=m->cyc;m->sp0[m->depth++]=m->s;} }
@@ -99,3 +114,4 @@ int run(M*m,u64 max){
  }}
 u64 tears(M*m,int*pc,int*line){*pc=m->tpc;*line=m->tline;return m->tears;}
 int regs(M*m){return m->pc;}
+int span(M*m,int r,int v,int hi){return hi?m->hi[r][v]:m->lo[r][v];}

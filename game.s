@@ -24,16 +24,14 @@ gs2: sta $8000,x
  sta $8700,x
  inx
  bne gs2
- ldx #13                   ; a window of 48 x 21 characters
+ ldx #13                   ; a window of 48 characters. VICE takes its height from R6, for good
 gs3: stx $e880
  lda CRT,x
  sta $e881
  dex
  bpl gs3
- ldy #TX_WAIT
- jsr say
-@init
- lda #0
+ jmp IMAGE                 ; the rest of the start is behind the program. it is gone later
+gs: lda #0
  ldx #0
 gs4: sta WORK,x               ; the tables were loaded where the variables are
  sta WORK+256,x
@@ -49,6 +47,7 @@ gs4: sta WORK,x               ; the tables were loaded where the variables are
  bne gs4
 ; ----------------- the gun, as code: 3 pictures, two places, two pages. one lda for each of its four characters
  lda #$e8
+ sta bank
  sta $fff0
  lda #<GUNC
  sta p2
@@ -233,6 +232,7 @@ gh9: jsr emit
  lda #$ff
  sta cmask
  lda #$e0
+ sta bank
  sta $fff0
  jmp pset
 emad: jsr emit
@@ -260,6 +260,7 @@ vgen0: lda #0
  sta qa
 vgen: ldx qa
  lda VTB,x
+ sta bank
  sta $fff0
 @vptr a b
  ldy #NV-1
@@ -292,15 +293,25 @@ vg1: lda VXT,y
  sta page
  lda #0                    ; user port: all lines are inputs
  sta $e843
- lda #$7f                  ; timer 1: no interrupt, only its flag
- sta $e84e
- lda $e812
+ sei                       ; the interrupts do their real work from now on, and the title draws the letters
+ lda #$20
+ sta isnd
+ lda #$a5
+ sta ir0
+ lda #tick
+ sta ir0+1
+ lda #$4a
+ sta ir0+2
  cli
+ dec boot
+ jsr clear0
 ; ----------------- title: the arena slowly turning behind the logo
 title: lda #0
  sta joym
  jsr newgame
  inc quiet                 ; no labels behind the logo
+ ldx #0
+ jsr mode
  lda #ARX
  sta pxh
  lda #ARY
@@ -324,37 +335,11 @@ ti2: jsr clock
  jsr render
  lda #CTL+8
  sta $fff0
- lda #<LOGO
- sta tp
- lda #>LOGO
- sta tp+1
- ldx #0
-ti3: lda page
- bne ti3a
- lda ROWP0L,x
- sta q0
- lda ROWP0H,x
- bne ti3b
-ti3a: lda ROWP1L,x
- sta q0
- lda ROWP1H,x
-ti3b: sta q0+1
- ldy #47
-ti4: lda (tp),y
- cmp #32
- beq ti5
- sta (q0),y
-ti5: dey
- bpl ti4
- lda tp
- clc
- adc #48
- sta tp
- bcc ti6
- inc tp+1
-ti6: inx
- cpx #9
- bne ti3
+ lda dt
+ sta ldt
+ jsr logo
+ ldy page
+ jsr letters
  lda #CTL
  sta $fff0
  ldy #TX_FOR
@@ -409,12 +394,17 @@ show: lda flip
  lda since
  cmp #2
  bcc sh1
- bit $e84d
- bvs sh0
+ ldy st                    ; after the sync, up to line 387
+ dey
+ beq sh3
+ dey
+ bne sh0
  lda $e845
- cmp #T1S
+ cmp #LATEH
  bcc sh0
- ldx page
+ bit $e84d                 ; or is the interrupt of line 45 waiting already?
+ bvs sh0
+sh3: ldx page
  jsr turn
  cli
  rts
@@ -428,11 +418,21 @@ sh1: lda #1
  sta flip
  cli
  rts
+; the status bar for the title (X = 0: three lines of text) or the game (1)
+mode: stx bmd               ; the interrupts look at it once per video frame
+ rts
 ; show page X, draw on the other one
 turn: txa
  eor #1
  sta page
-turn1: lda #12
+ stx shp
+ lda #0
+ sta flip
+ sta since
+ ldy st                    ; before line 318 the interrupt there will do it
+ dey
+ beq tu9
+ lda #12
  sta $e880
  lda PGH,x
  sta $e881
@@ -440,10 +440,7 @@ turn1: lda #12
  sta $e880
  lda PGL,x
  sta $e881
- lda #0
- sta flip
- sta since
- rts
+tu9: rts
 ; ----------------- level done
 victory: lda flip
  bne victory
@@ -634,20 +631,149 @@ ng4: sta dst,x
  lda #20
  sta gunt
  rts
-; ================= frame interrupt: turn the page, clock and keyboard matrix
+; ================= interrupts
+; A video frame is 392 lines. The video chip draws three pictures in it, and R5 leaves four empty lines after each of them:
+;   lines   0-147  the view, 18 rows
+;   lines 148-307  the status bar: rows of four lines that show the upper half of their characters, and normal ones for the words.
+;                  nothing is shown from line 176 on, the vertical sync is on line 288
+;   lines 308-391  nothing. (its first row is far above the picture. VICE needs this part: it looks there for the place of the picture)
+; The vertical sync interrupts (iv) and starts timer 1, which then runs by itself: each interrupt sets the time from the next one to the
+; one after that. st says what has been: 1 the sync, 2 line 318, 3 line 45, 4 line 148, 5 the last one.
+ .align 256
 irqram: pha
- txa
+irj: jmp iv
+i318: txa
+ pha
+ lda $e844
+ lda #4
+ sta $e880
+ lda #9
+ sta $e881
+ lda #6
+ sta $e880
+ lda #34
+ sta $e881
+ ldx shp
+ lda #12
+ sta $e880
+ lda PGH,x
+ sta $e881
+ lda #13
+ sta $e880
+ lda PGL,x
+ sta $e881
+ lda #<T148
+ sta $e846
+ lda #>T148
+ sta $e847
+ lda #<i45
+ bne i318x
+i45: txa
+ pha
+ lda $e844
+ lda #4
+ sta $e880
+ lda #17
+ sta $e881
+ lda #6
+ sta $e880
+ lda #18
+ sta $e881
+ lda #12
+ sta $e880
+ lda #BARH
+ sta $e881
+ lda #13
+ sta $e880
+ lda #BARL
+ sta $e881
+ ldx bmx
+ lda BTL,x
+ sta $e846
+ lda BTH,x
+ sta $e847
+ lda #<i148
+i318x: sta irj+1
+ inc st
+ pla
+ tax
+ pla
+ rti
+i148: txa                    ; now, in the first of the four lines of its first row: they cannot wait and must not come earlier
+ pha
+ lda $e844
+ ldx bmx
+ lda #9
+ sta $e880
+ lda #3
+ sta $e881
+ lda #4
+ sta $e880
+ lda BR4,x
+ sta $e881
+ lda #6
+ sta $e880
+ lda BR6,x
+ sta $e881
+ lda #7
+ sta $e880
+ lda BR7,x
+ sta $e881
+ lda #255                  ; nothing more until the sync
+ sta $e847
+ inc st
+ lda #<irow
+ sta irj+1
+isnd: bit sound               ; (jsr, once the game has started)
+ pla
+ tax
+ pla
+ rti
+irow: lda $e844
+ lda #9
+ sta $e880
+ lda #7
+ sta $e881
+ inc st
+ lda #<iv
+ sta irj+1
+ pla
+ rti
+iv: txa
  pha
  tya
  pha
-; the interrupt comes with the vertical sync, on line 280 of 392. the view is lines 0 to 143. timer 1 runs out on line
-; FREEL of the next picture: from there on the page being shown may be cleared, that is faster than the beam and stays behind it
-irq: lda $e812
- cld
- lda #<T1N
+ lda $e812
+ lda #<T318
  sta $e844
- lda #>T1N
+ lda #>T318
  sta $e845
+ lda #<T45
+ sta $e846
+ lda #>T45
+ sta $e847
+ lda bmd
+ sta bmx
+ lda #1
+ sta st
+ lda #<i318
+ sta irj+1
+ lda #7                    ; no sync but the one in the status bar: the chip counts one row further in the empty lines
+ sta $e880
+ lda #127
+ sta $e881
+ lda #6
+ sta $e880
+ lda #1
+ sta $e881
+ lda #12
+ sta $e880
+ lda #NONH
+ sta $e881
+ lda #13
+ sta $e880
+ lda #NONL
+ sta $e881
  inc tick
  inc since
  lda flip
@@ -659,16 +785,20 @@ irq: lda $e812
  lda flip
  lsr
  bne ir1                   ; 2: the main program is already drawing the next one
- jsr turn
- jmp ir0
+ txa
+ eor #1
+ sta page
+ bpl ir1a
 ir1: txa
  eor #1
  tax
- jsr turn1
-ir0: lda tick               ; keys: every other time
- lsr
- bcs ir3
+ir1a: stx shp
  lda #0
+ sta flip
+ sta since
+ir0: jmp boots               ; (lda tick, lsr once the game has started)
+ bcs ir3
+ lda #0                    ; keys: every other time
  sta kt
 @keys
  lda $e84f                 ; joysticks at the user port: a line counts once it has been seen high, so nothing else there can hang a key
@@ -685,8 +815,7 @@ ir2: lda kt
  sta know
  ora klat
  sta klat
-ir3: jsr sound
- pla
+ir3: pla
  tay
  pla
  tax

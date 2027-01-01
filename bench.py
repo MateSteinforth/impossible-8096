@@ -1,21 +1,21 @@
 """[VAR=n] python3 bench.py [-v] [-w]: the bot plays the whole level in the simulator; cycles per phase, and pictures a second. -v: per routine, -w: per label"""
 import os,sys; os.environ['SIM']='1'
 import t
-V='-v' in sys.argv; FLAT='-w' in sys.argv; PH=dict(logic='main',prepare='render',wait='rnp',setup='rnw',walls='rn2w',sprites='sprites',gun='drawgun',status='frame_'); STOP=('title','main','victory')
+V='-v' in sys.argv; FLAT='-w' in sys.argv; PH=dict(logic='main',prepare='render',wait='rnp',setup='rnw',walls='rn2w',sprites='sprites',gun='drawgun',status='frame_'); STOP=('title','main','victory'); TURN=('ir1a','turn')     # where the page is turned: in the interrupt, or in show
 class B(t.Pet):
     rec=[]; turns=[]; low=[]; ready=False; cur=None
     def brk(s,l):
         a=super().brk(l)
         if l=='main' and not s.ready:
             s.ready=True; s.nm={s.l[v]:k for k,v in PH.items()}; s.stop={s.l[k] for k in STOP}
-            for v in [*PH.values(),'turn1']: super().brk(v)
+            for v in [*PH.values(),*TURN]: super().brk(v)
         return a
     def go(s,n=1,**k):
         if not s.ready: return super().go(n,**k)
         for _ in range(n):
             while 1:
                 super().go(); a=s.at(); c=s.m.cyc
-                if a==s.l['turn1']: B.turns.append(c//19992); continue       # a new picture goes up
+                if a in [s.l[x] for x in TURN]: k=s['tick']; B.T=getattr(B,'T',k)+((k-getattr(B,'T',k))&255); B.turns.append(B.T); continue       # a new picture goes up
                 if a==s.l['rn2w']: B.low.append(s['lod'] if 'lod' in s.l else 0)
                 if s.cur is not None: s.cur[s.last]=s.cur.get(s.last,0)+c-s.t
                 if a==s.l['main']:
@@ -48,3 +48,5 @@ if FLAT:
         g=re.sub(r'^(so|sg|vs|sh|fp|p)([01])([a-z0-9]*)$',lambda m: m[1]+(m[3][:2] if m[1]=='p' else '')+'*',k) if re.match(r'^(so|sg|vs|sh|fp|p)[01]',k) else ('chains' if re.match(r'(STB|CHT|CHB|CHG)[01]',k) else k); G[g]+=c
     print('\nflat, cycles/picture:'); print('  '.join(f'{k} {c/n:.0f}' for k,c in G.most_common(70)))
     h=p.m.hit; l=p.l; print('columns: solid %.1f general %.1f portals'%(sum(h[l[f'so{P}']] for P in(0,1))/n,sum(h[l[f'sg{P}']] for P in(0,1))/n),{f'{q//3}{q%3}':round(sum(h[l[f'p{P}{q//3}{q%3}']] for P in(0,1))/n,1) for q in range(1,9)},'walls tested %.1f'%(h[l['wl0']]/n))
+
+print('video chip, line of each write (earliest, latest):',keep['p'].writes())

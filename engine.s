@@ -402,9 +402,15 @@ rnp: lda flip               ; is the hidden page still waiting for its turn?
  beq rnw
  lda since                 ; yes. if the next interrupt shows it, the other one is free as soon as the beam is far enough
  beq rnp
- bit $e84d
- bvc rnp
- sei
+ ldy st
+ cpy #4
+ bcs rnpq
+ cpy #3
+ bcc rnp
+ lda $e845
+ cmp #FREEH
+ bcs rnp
+rnpq: sei
  lda flip
  beq rnp1
  lda page
