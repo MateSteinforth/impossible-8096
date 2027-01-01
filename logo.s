@@ -237,7 +237,7 @@ bo8: sei
 bo9: jmp ir3
 ; 0 is to see through the letters. empty characters next to something else stay black, as an edge around it
 clear0: lda #CTL+8
- sta $fff0
+ jsr ctlset
  lda #<STRIP-10
  sta tp
  lda #>STRIP-10
@@ -268,6 +268,5 @@ cl1: dec lc
  bne cl0
  dex
  bpl cl0
- lda #CTL
- sta $fff0
+ jsr ctlon
  rts

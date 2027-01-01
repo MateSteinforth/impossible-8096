@@ -57,7 +57,12 @@ settings of VICE, 4 and up are real joysticks.
   logarithm into the place of the edge, to an eighth of a character. All corners of the level are kept turned by each of
   64 angles; only the player's own position is turned while playing. The tables fill most of the 64K that make a PET an 8096.
 - **Light.** Walls get darker with distance, in four steps of ROM characters.
-- **Sprites.** Monsters, items and fireballs are scaled and clipped against the walls in front of them.
+- **Sprites.** Items, fireballs and everything close are scaled from one picture. Imps, guards and the boss have a picture of their own
+  for each height from 2 to 8 rows, because horns, eyes and helmets get lost when a small picture is made by leaving out rows.
+  A search finds the proportions that ROM characters can show best at each size.
+- **Two characters in one cell.** The head of the nearest monster gets twice the rows: between the fourth and the fifth line of a row, in
+  the 51 cycles from behind the beam to before it comes back, an interrupt replaces its characters, so the upper and the lower half of a
+  cell come from different ones. Only cells that can really be seen take part. This costs 0.1 to 0.2 pictures a second.
 - **Racing the beam.** The screen memory of 2K holds two pages of 48x18 characters for the view and a status bar of 48x6. The view
   takes 144 of the 392 lines of a video frame. Once the beam has passed line 92, the next picture can be started on the page that is
   still being shown: clearing it is faster than the beam and never overtakes it. A new page counts if it is ready before the frame
@@ -71,8 +76,8 @@ settings of VICE, 4 and up are real joysticks.
 - **Generated code.** Clearing the view and drawing the gun are long rows of `STA`, written into the extra memory at the start.
 - **Less detail when it gets late.** If pictures are late again and again, walls are drawn in every other column and copied to the
   next one, for 16 pictures at a time. Never while the player stands still.
-- **Speed.** About 24 pictures a second on average over the whole level. 93% take two video frames (25 a second, the upper limit),
-  nearly all others three (16.7). About 40% of the pictures have the coarser walls. Tables and code take about eight seconds to
+- **Speed.** About 24 pictures a second on average over the whole level. 92% take two video frames (25 a second, the upper limit),
+  nearly all others three (16.7). About 43% of the pictures have the coarser walls. Tables and code take about eight seconds to
   set up after loading.
 
 ## Build it
@@ -84,6 +89,8 @@ python3 fuzz.py 1            # random keys; checks that nothing leaves the level
 python3 record.py out.mp4    # records a playthrough by bot.py (needs ffmpeg)
 python3 inputs.py            # every key and both kinds of joysticks, in the simulator
 python3 hudtest.py           # every number and face in the status bar, in the simulator
+python3 scene.py out.png     # imp, guard and boss at five distances, as the beam shows them (needs ffmpeg)
+python3 tune.py              # searches the proportions of the monsters again (needs a C compiler)
 python3 bench.py             # where the cycles go, over a whole playthrough in the simulator
 SIM=1 python3 bot.py         # bot.py and fuzz.py also run in the simulator, much faster than in VICE
 ```
@@ -97,9 +104,11 @@ SIM=1 python3 bot.py         # bot.py and fuzz.py also run in the simulator, muc
 | `logo.s`, `words.py` | the melting logo and its letters |
 | `hud.py`, `faces.py` | the numbers and heads of the status bar |
 | `level.py`, `art.py` | the map and the graphics |
+| `monsters.py`, `tune.py`, `tune.c` | the monsters in all sizes, and the search for their proportions |
+| `pack.py` | packs the graphics for the load image |
 | `build.py`, `asm6502.py` | tables, macros and the small assembler |
 | `t.py`, `prof.py` | test driver for VICE and a profiler |
-| `sim.c`, `sim.py` | cycle-exact simulator of the parts of an 8096 the game uses; with the video chip line by line; also finds pictures torn by the beam (needs a C compiler) |
+| `sim.c`, `sim.py` | cycle-exact simulator of the parts of an 8096 the game uses; with the video chip line by line; also finds pictures torn by the beam and heads changed at the wrong moment (needs a C compiler) |
 | `bench.py`, `poses.py` | cycles per phase, per routine and for a fixed set of views |
 
 No Python packages are needed. The scripts expect VICE in `/Applications`; adjust the path in `t.py` if yours is

@@ -183,26 +183,8 @@ pt7: clc
  bne dtc
  lda #1
 dtc: sta wid
- lsr
- sta t0
- lda scx
- sec
- sbc t0
- sta lx
- clc
- adc wid
- sta rx
- cmp sx2                   ; the columns inside the window
- bcc dtf
- lda sx2
-dtf: sta xe
- lda lx
- cmp sx1
- bcs dtg
- lda sx1
-dtg: sta xs
- cmp xe
- bcs prx
+ jsr window
+ bcs prx0
  ldx thing                 ; top and bottom
  ldy tsec,x
  lda SF,y
@@ -213,7 +195,7 @@ dtg: sta xs
 dta: sta tzz
 @trow 1
  cmp #129
- bcc prx
+ bcc prx0
  sta bot
  lda tzz
  clc
@@ -223,17 +205,40 @@ dta: sta tzz
 dtb:
 @trow 2
  cmp #146
- bcs prx
+ bcs prx0
  sta top
  lda bot
  sec
  sbc top
- beq prx
- bcc prx
- sta nrow
- ldy ne
+ beq prx0
+ bcs pr2
+prx0: rts
+pr2: sta nrow
+ cmp #9                    ; living monsters up to 8 rows have pictures in their true size
+ bcs pr4
+ ldx thing
+ ldy ttyp,x
+ cpy #4
+ bcs pr4
+ ldy tst,x
+ cpy #4
+ bcs pr4
+ tax
+ ldy SMW,x
+ beq pr4
+ sty wid
+ cpx #7                    ; but not for 7
+ bne pr3
+ dec nrow
+ inc top
+ lda top
+ cmp #146
+ bcs prx0
+pr3: jsr window
+ bcs prx0
+pr4: ldy ne
  cpy #NENT
- bcs prx
+ bcs prx0
  lda nrow
  sta ENR,y
  lda top
@@ -352,9 +357,33 @@ in_2: lda ne
  sta ORD,x
  inc ne
 pry: rts
+; the columns for the width wid around scx, and the part of them inside the window. carry: none
+window: lda wid
+ lsr
+ sta t0
+ lda scx
+ sec
+ sbc t0
+ sta lx
+ clc
+ adc wid
+ sta rx
+ cmp sx2
+ bcc dtf
+ lda sx2
+dtf: sta xe
+ lda lx
+ cmp sx1
+ bcs dtg
+ lda sx1
+dtg: sta xs
+ cmp xe
+ rts
 ; after the walls: from the last sector to the first, far to near
 sprites: lda #255
  sta tgt
+ lda #0
+ sta hsel
 sp0: ldy ne
  beq pry
  dey
@@ -380,6 +409,10 @@ drawent: ldy ETH,x
  sta xe
  lda ECL,x
  sta cp
+ lda #0
+ sta hs0
+ lda #CTL+8
+ sta sbk
 ; what does it look like now?
  ldx thing
  ldy ttyp,x
@@ -406,7 +439,76 @@ dt6: ldy ttm,x               ; muzzle flash of the soldier
  bcs dt5
  adc #1
 dt5: tay
- lda FTOP,y
+ ldx nrow
+ cpx #9
+ bcs dt7
+ cpx #2
+ bcc dt7
+ lda SMF,y
+ cmp #255
+ beq dt7
+; a monster in its true size: one byte of the picture for each character
+ clc
+ adc SLO,x
+ sta hk                    ; its list of rows
+ ldx thing
+ ldy ttyp,x
+ lda nrow
+ cpy #2                    ; (2: a guard. imps and the boss are the same kind)
+ bne mq1
+ ora #8                    ; (8 rows: 8 and 16)
+ cmp nrow
+ bne mq1
+ lda #16
+mq1: tay
+ dey
+ lda HR,y
+ beq mq2
+ sty hs0
+ inc hs0
+mq2: lda #CTL
+ sta sbk
+ lda xs                    ; the first column that can be seen
+ clc
+ adc #110
+ sec
+ sbc lx
+ clc
+ adc RBL,y
+ sta tp
+ lda RBH,y
+ adc #0
+ sta tp+1
+ lda #0
+ sta usl
+ sta ul
+ lda #1
+ sta stp0
+ ldy hk
+ lda top
+ bmi mq3
+ lda #128                  ; the rows above the picture
+ sec
+ sbc top
+ clc
+ adc hk
+ tay
+ lda #128
+mq3: sta r0
+ tax
+ lda bot
+ cmp #146
+ bcc mq4
+ lda #146
+mq4: sta r1
+mq5: lda SML,y
+ sta vm-128,x
+ iny
+ inx
+ cpx r1
+ bne mq5
+ jmp dtrw
+dt7: lda FTOP,y
  sta ftop
  lda FRML,y
  sta frb
@@ -601,7 +703,8 @@ dtrw: lda r0                    ; rows times 8 from here on, like tops and bots
  beq dcu
  sta lt1
  ldx xs
-@pics
+ lda sbk
+ jsr ctlset
 dc0: ldy cp
  inc cp
  lda CLT,y
@@ -661,8 +764,7 @@ dcay: adc stp1
  bcc dc0
  inc tp+1
  bne dc0
-dcaz: lda #CTL
- sta $fff0
+dcaz: jsr ctlon
  ldy lt1
  beq dc9
  lda SPO,y
@@ -671,7 +773,16 @@ dcaz: lda #CTL
 dcq: sta SPC0,y
 dc9: lda any
  beq dcz
-dcv: jsr thlabel
+dcv: lda hs0                 ; the last one is the nearest
+ beq dcv1
+ sta hsel
+ lda top
+ sta htop
+ lda lx
+ sta hlx
+ lda hk
+ sta hli
+dcv1: jsr thlabel
  ldy thing
  lda frame
  sta tvis,y
@@ -686,8 +797,8 @@ dcv: jsr thlabel
  sty tgt
 dcz: rts
 ; all of it is visible: the same rows in every column
-dcu:
-@pics
+dcu: lda sbk
+ jsr ctlset
  ldy r0
  lda SPO,y
  sta dck+1
@@ -724,14 +835,207 @@ dcby: adc stp1
  bcc dck
  inc tp+1
  bne dck
-dcbz: lda #CTL
- sta $fff0
+dcbz: jsr ctlon
  ldy r1
  lda SPO,y
  tay
  lda #$a4
 dcy: sta SPC0,y
  jmp dcv
+; ----------------- the head of the nearest monster, when everything is drawn: its characters that can be seen get the upper halves instead,
+; and the lower ones go into the code of iface
+nofaces: lda #0
+ sta hsel
+faces: lda flip                ; this page may still be the one on the screen
+ bne faces
+ ldx page
+ sta hdn,x
+ lda #<T148
+ sta hfl,x
+ lda #>T148
+ sta hfh,x
+ ldy hsel
+ beq hfa9
+ dey
+ lda htop                  ; rows 2 to 11: the page being shown is not cleared before the last one is through
+ sec
+ sbc #130
+ bcc hfa9
+ cmp #10
+ bcs hfa9
+ sta t0
+ eor #$ff                  ; 10 - t0
+ clc
+ adc #11
+ cmp HR,y
+ bcc hfa1
+ lda HR,y
+hfa1: sta hn
+ lda HO,y
+ clc
+ adc #<HU
+ sta hq2
+ lda #>HU
+ adc #0
+ sta hq2+1
+ lda HO,y
+ clc
+ adc #<HW
+ sta hq3
+ lda #>HW
+ adc #0
+ sta hq3+1
+ tya
+ and #7
+ tax
+ lda HC0,x
+ sta t2
+ clc
+ adc hlx
+ sec
+ sbc #110
+ bcs hfa2
+hfa9: lda #0
+ rts
+hfa2: sta t3                  ; the column
+ lda #48                   ; and how many there are up to the right edge
+ sec
+ sbc t3
+ beq hfa9
+ bcc hfa9
+ sta hlim
+ lda t0
+ ldx page
+ beq hfa3
+ clc
+ adc #10
+hfa3: tax
+ lda HAL,x
+ clc
+ adc t3
+ sta hq0
+ lda HAH,x
+ adc #0
+ sta hq0+1
+ ldx page                  ; the code: the last hn parts of this page
+ lda hn
+ cpx #0
+ beq hfa4
+ clc
+ adc #3
+hfa4: tax
+ lda HEP-1,x
+ ldx page
+ sta hep,x
+ tax
+ stx t1
+ lda #0
+ sta hk                    ; how many
+ lda hn
+ sta hcx
+hfa5: ldy hsel                ; the row as it was drawn
+ dey
+ ldx hli
+ inc hli
+ lda SML,x
+ clc
+ adc t2
+ adc RBL,y
+ sta hq1
+ lda RBH,y
+ adc #0
+ sta hq1+1
+ ldx t1
+ lda hq0
+ sta SWC+1,x
+ sta RSC+1,x
+ ldy #0
+hfa6: cpy hlim
+ bcs hfa7
+ lda (hq2),y
+ beq hfa7
+ sta t4
+ lda (hq0),y
+ cmp (hq1),y
+ bne hfa7a
+ inc hk
+ lda (hq3),y
+ sta SWC+3,x
+ lda t4
+ sta (hq0),y
+ bne hfa7b
+hfa7: lda (hq0),y             ; something else is there: it stays
+hfa7a: sta SWC+3,x
+hfa7b: sta RSC+3,x
+ lda hq0+1
+ sta SWC+6,x
+ sta RSC+6,x
+ txa
+ clc
+ adc #5
+ tax
+ iny
+ cpy #6
+ bne hfa6
+ inx
+ inx
+ inx
+ stx t1
+ lda hq0
+ clc
+ adc #48
+ sta hq0
+ bcc hfa8
+ inc hq0+1
+ clc
+hfa8: lda hq2
+ adc #6
+ sta hq2
+ bcc hfa8a
+ inc hq2+1
+ clc
+hfa8a: lda hq3
+ adc #6
+ sta hq3
+ bcc hfa8b
+ inc hq3+1
+hfa8b: dec hcx
+ bne hfa5
+ lda hk
+ beq hfa9
+; when: half a cycle later for each column
+ lda hn
+ clc
+ adc t0
+ tay
+ dey                       ; (the last row)
+ lsr t3
+ ldx page
+ lda HTL,y
+ clc
+ adc t3
+ sta t4
+ lda HTH,y
+ adc #0
+ sta t5
+ sec
+ lda #<HK
+ sbc t4
+ sta hll,x
+ lda #>HK
+ sbc t5
+ sta hlh,x
+ ldy t0
+ lda HTL,y
+ clc
+ adc t3
+ sta hfl,x
+ lda HTH,y
+ adc #0
+ sta hfh,x
+ lda hn
+ sta hdn,x
+ rts
 ; ----------------- the name of a thing above its head
 thlabel: ldx thing
  ldy ttyp,x
@@ -1611,8 +1915,7 @@ dg2: asl t0
  lda GCH,x
  sta dgj+2
 dgj: jsr $ffff
- lda #CTL
- sta $fff0
+ jsr ctlon
  rts
 ; ================= doors
 ; return opens doors, and so does the space bar if there is nothing to shoot at and the door is closed

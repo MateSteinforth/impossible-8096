@@ -33,7 +33,7 @@ gs3: stx $e880
  jmp IMAGE                 ; the rest of the start is behind the program. it is gone later
 gs: lda #0
  ldx #0
-gs4: sta WORK,x               ; the tables were loaded where the variables are
+gs4: sta WORK,x               ; the start code and its data were where the variables are
  sta WORK+256,x
  sta WORK+512,x
  sta WORK+768,x
@@ -41,8 +41,7 @@ gs4: sta WORK,x               ; the tables were loaded where the variables are
  sta WORK+1280,x
  sta WORK+1536,x
  sta WORK+1792,x
- sta WORK+2048,x
- sta WORK+2304,x
+ sta WEND-256,x
  inx
  bne gs4
 ; ----------------- the gun, as code: 3 pictures, two places, two pages. one lda for each of its four characters
@@ -285,8 +284,7 @@ vg1: lda VXT,y
  lda qa
  cmp #64
  bne vgen
- lda #CTL
- sta $fff0
+ jsr ctlon
  lda #$ff                  ; PC of diagonal walls: always taken for visible at first
  sta PC+4
  lda #1                    ; page 0 is on the screen
@@ -334,14 +332,13 @@ ti2: jsr clock
  inc ang
  jsr render
  lda #CTL+8
- sta $fff0
+ jsr ctlset
  lda dt
  sta ldt
  jsr logo
  ldy page
  jsr letters
- lda #CTL
- sta $fff0
+ jsr ctlon
  ldy #TX_FOR
  jsr say
  lda tick
@@ -349,7 +346,8 @@ ti2: jsr clock
  beq ti9
  ldy #TX_PRESS
  jsr say
-ti9: jsr show
+ti9: jsr nofaces
+ jsr show
  jsr rand
  lda keys
  and #64
@@ -374,6 +372,7 @@ ma2: jsr doors
  jsr render
  jsr drawgun
  jsr showmsg
+ jsr faces
 frame_: jsr show
  jsr status
  lda won
@@ -394,7 +393,7 @@ show: lda flip
  lda since
  cmp #2
  bcc sh1
- ldy st                    ; after the sync, up to line 387
+ ldy st                    ; after the sync, up to line 386
  dey
  beq sh3
  dey
@@ -402,7 +401,7 @@ show: lda flip
  lda $e845
  cmp #LATEH
  bcc sh0
- bit $e84d                 ; or is the interrupt of line 45 waiting already?
+ bit $e84d                 ; or is the interrupt of line 10 waiting already?
  bvs sh0
 sh3: ldx page
  jsr turn
@@ -440,10 +439,15 @@ turn: txa
  sta $e880
  lda PGL,x
  sta $e881
+ lda hfl,x
+ sta $e846
+ lda hfh,x
+ sta $e847
 tu9: rts
 ; ----------------- level done
-victory: lda flip
- bne victory
+victory: jsr nofaces
+ sta hdn
+ sta hdn+1
  lda #32
  ldx #0
 vi0: sta $8000,x
@@ -638,7 +642,10 @@ ng4: sta dst,x
 ;                  nothing is shown from line 176 on, the vertical sync is on line 288
 ;   lines 308-391  nothing. (its first row is far above the picture. VICE needs this part: it looks there for the place of the picture)
 ; The vertical sync interrupts (iv) and starts timer 1, which then runs by itself: each interrupt sets the time from the next one to the
-; one after that. st says what has been: 1 the sync, 2 line 318, 3 line 45, 4 line 148, 5 the last one.
+; one after that. st says what has been: 1 the sync, 2 line 318, 3 line 10, 4 all before line 148, 5 line 148, 6 the last one.
+; The head of the nearest monster has two characters to a cell. The upper ones are on the screen when the picture begins. Between the
+; fourth and the fifth line of each of its rows, from behind the beam to before it comes back, iface writes the lower ones. The sync puts
+; the upper ones back if the same picture is shown again.
  .align 256
 irqram: pha
 irj: jmp iv
@@ -662,13 +669,18 @@ i318: txa
  sta $e880
  lda PGL,x
  sta $e881
- lda #<T148
+ lda hfl,x
  sta $e846
- lda #>T148
+ lda hfh,x
  sta $e847
- lda #<i45
- bne i318x
-i45: txa
+ lda #<i10
+ sta irj+1
+ inc st
+ pla
+ tax
+ pla
+ rti
+i10: txa
  pha
  lda $e844
  lda #4
@@ -687,18 +699,7 @@ i45: txa
  sta $e880
  lda #BARL
  sta $e881
- ldx bmx
- lda BTL,x
- sta $e846
- lda BTH,x
- sta $e847
- lda #<i148
-i318x: sta irj+1
- inc st
- pla
- tax
- pla
- rti
+ jmp hfirst
 i148: txa                    ; now, in the first of the four lines of its first row: they cannot wait and must not come earlier
  pha
  lda $e844
@@ -739,6 +740,12 @@ irow: lda $e844
  sta irj+1
  pla
  rti
+iface: txa
+ pha
+ lda #CTL
+ sta $fff0
+ifj: jsr SWC
+ jmp hnext
 iv: txa
  pha
  tya
@@ -748,9 +755,9 @@ iv: txa
  sta $e844
  lda #>T318
  sta $e845
- lda #<T45
+ lda #<T10
  sta $e846
- lda #>T45
+ lda #>T10
  sta $e847
  lda bmd
  sta bmx
@@ -777,10 +784,10 @@ iv: txa
  inc tick
  inc since
  lda flip
- beq ir0
+ beq irk
  lda since                 ; at most 25 pictures a second
  cmp #2
- bcc ir0
+ bcc irk
  ldx page
  lda flip
  lsr
@@ -796,6 +803,19 @@ ir1a: stx shp
  lda #0
  sta flip
  sta since
+ beq ir0
+irk: ldx shp                 ; the same picture again
+ lda hdn,x
+ beq ir0
+ lda #CTL
+ sta $fff0
+ lda hep,x
+ clc
+ adc #<RSC
+ sta irr+1
+irr: jsr RSC
+ lda ctl
+ sta $fff0
 ir0: jmp boots               ; (lda tick, lsr once the game has started)
  bcs ir3
  lda #0                    ; keys: every other time
@@ -817,6 +837,50 @@ ir2: lda kt
  sta klat
 ir3: pla
  tay
+ pla
+ tax
+ pla
+ rti
+; which interrupt comes after this one, and when the one after that
+hfirst: ldx shp
+ lda hep,x
+ sta ifj+1
+ lda hdn,x
+ sta hcnt
+ jmp hn1
+hnext: lda ctl
+ sta $fff0
+ lda $e844
+ lda ifj+1
+ clc
+ adc #33
+ sta ifj+1
+ dec hcnt
+hn1: ldx hcnt
+ beq hn3
+ dex
+ beq hn2
+ lda #<406                 ; the next row
+ sta $e846
+ lda #>406
+ bne hn2a
+hn2: ldx shp                 ; from the last one to line 148
+ lda hll,x
+ sta $e846
+ lda hlh,x
+hn2a: sta $e847
+ lda #<iface
+ ldx #3
+ bne hn4
+hn3: ldx bmx
+ lda BTL,x
+ sta $e846
+ lda BTH,x
+ sta $e847
+ lda #<i148
+ ldx #4
+hn4: sta irj+1
+ stx st
  pla
  tax
  pla

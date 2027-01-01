@@ -398,14 +398,19 @@ rl4: lda LBL,x
  sta (q0),y
  dex
  bpl rl4
+; which memory is where: ctl first, so that an interrupt in between leaves it right. it has to have the screen in
+ctlon: lda #CTL
+ctlset: sta ctl
+ sta $fff0
+ rts
 rnp: lda flip               ; is the hidden page still waiting for its turn?
  beq rnw
  lda since                 ; yes. if the next interrupt shows it, the other one is free as soon as the beam is far enough
  beq rnp
  ldy st
- cpy #4
+ cpy #5
  bcs rnpq
- cpy #3
+ cpy #4
  bcc rnp
  lda $e845
  cmp #FREEH
@@ -439,15 +444,14 @@ rnw: ldx page
 rng: jsr IMAGE+59
  jmp rnc
 rnf: lda #CTL+8                ; ceiling and floor: code in the extra memory. rows 9 and 10 always end up behind walls
- sta $fff0
+ jsr ctlset
  txa
  bne rnb
  jsr CLR0
  jmp rnc
 rnb: jsr CLR1
  jsr CLR2
-rnc: lda #CTL
- sta $fff0
+rnc: jsr ctlon
  lda #0
  sta qh
  sta ne
@@ -474,8 +478,7 @@ rn2w: ldy qh
  lda qh
  cmp qt
  bne rn2w
- lda #CTL
- sta $fff0
+ jsr ctlon
  lda lod
  beq rl6
  lda page                  ; low detail: copy each column to its neighbour
@@ -502,6 +505,7 @@ rl7: dex
 ; ----------------- one sector seen through columns wx1 .. wx2-1
 sector: jsr snap
  lda vctl
+ sta ctl
  sta $fff0
  ldx sec
  lda SC,x
@@ -617,6 +621,7 @@ wlc: lda ncov               ; the window is full: done
  sta ncov
  beq wlz
 wlx: lda vctl               ; vertices in, they may lie below the screen
+ sta ctl
  sta $fff0
  ldx wi
  jmp wly
@@ -679,6 +684,7 @@ wsg: lda #9
 wa6: lda #0
  sta seam
 wa7: lda #CTL                ; screen in
+ sta ctl
  sta $fff0
  lda WPL,x                  ; in line with the wall before it?
  beq wpn
@@ -781,6 +787,7 @@ pp2: txa
  inc qt
 ppz: jmp wlc
 ppn: lda #CTL
+ sta ctl
  sta $fff0
  lda #32
  ldy page

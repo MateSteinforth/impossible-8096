@@ -20,7 +20,9 @@ class B(t.Pet):
                 if s.cur is not None: s.cur[s.last]=s.cur.get(s.last,0)+c-s.t
                 if a==s.l['main']:
                     if s.cur: B.rec.append(s.cur)
-                    else: s.zero()
+                    else:
+                        s.zero()
+                        if 'SWC' in s.l: s.swaps(True)
                     s.cur={}
                 s.last=s.nm.get(a,'other'); s.t=c
                 if a in s.stop: break
@@ -38,6 +40,7 @@ print(f'{"work":8}{sum(work)/len(R):7.0f}{q(work,.5):8}{q(work,.9):8}{max(work):
 D=[b-a for a,b in zip(B.turns,B.turns[1:])]; n=len(D); print('each picture is shown for',{k:f'{100*D.count(k)/n:.1f}%' for k in sorted(set(D))},'video frames: %.1f pictures a second'%(50*n/sum(D)),'| low detail %.0f%%'%(100*sum(B.low)/len(B.low)))
 F=[max(2,round((sum(r.values()))/19992)) for r in R]
 print('tears:',keep['p'].tears())
+if hasattr(t.Pet,'swaps') and 'SWC' in keep['p'].l: print('heads in halves: %d characters changed, %d at the wrong time or place, %d to %d cycles after the beam (0 to 50)'%keep['p'].swaps()); print('   cycles after the beam:',' '.join(map(str,keep['p'].late)))
 if V:
     p=keep['p']; n=len(R); s=p.subs(); print('\nroutine      cycles/picture  calls   each (with everything it calls)')
     for k,(c,m) in sorted(s.items(),key=lambda x:-x[1][0])[:45]: print(f'{k:12}{c/n:12.0f}{m/n:9.1f}{c/m:9.0f}')
