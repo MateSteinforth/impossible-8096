@@ -846,13 +846,21 @@ dcy: sta SPC0,y
 ; and the lower ones go into the code of iface
 nofaces: lda #0
  sta hsel
+ lda #$80
+ sta gvn
 faces: lda flip                ; this page may still be the one on the screen
  bne faces
  ldx page
  sta hdn,x
- lda #<T148
+ ldy #0
+ lda gvn
+ sta gvx,x
+ bmi fa1
+ iny
+fa1: sty gon
+ lda T0L,y
  sta hfl,x
- lda #>T148
+ lda T0H,y
  sta hfh,x
  ldy hsel
  beq hfa9
@@ -1018,11 +1026,12 @@ hfa8b: dec hcx
  lda HTH,y
  adc #0
  sta t5
+ ldy gon
  sec
- lda #<HK
+ lda HKL,y
  sbc t4
  sta hll,x
- lda #>HK
+ lda HKH,y
  sbc t5
  sta hlh,x
  ldy t0
@@ -1882,31 +1891,32 @@ we3: tax
  ldy tgt
  jmp wound
 we9: rts
-drawgun: lda dead
- bne we9
- lda #0
+drawgun: ldx #$80
+ lda dead
+ bne dg3
  ldx gunt
- beq dg1
+ lda #4                    ; the shot
  cpx #34
- lda #1
  bcs dg1
+ lda #3                    ; the kick
  cpx #24
- lda #0
  bcs dg1
- cpx #10
- bcc dg1
- lda #2
-dg1: asl
- sta t0
+ lda #1                    ; and back in an arc
+ cpx #12
+ bcs dg1
+ lda #0
  lda keys                  ; sway while walking
  and #51
- beq dg2
+ beq dg1
  lda tick
- and #16
- beq dg2
- inc t0
-dg2: asl t0
- lda t0
+ lsr
+ lsr
+ lsr
+ lsr
+ and #3
+ tax
+ lda SWAY,x
+dg1: asl
  ora page
  tax
 @pics
@@ -1916,7 +1926,9 @@ dg2: asl t0
  sta dgj+2
 dgj: jsr $ffff
  jsr ctlon
+dg3: stx gvn
  rts
+SWAY: .byte 0,1,0,2
 ; ================= doors
 ; return opens doors, and so does the space bar if there is nothing to shoot at and the door is closed
 use: lda keys

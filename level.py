@@ -3,38 +3,38 @@ import math
 B=4                       # everything is lifted so that floors stay positive
 def rect(x0,y0,x1,y1): return [(x0,y0),(x1,y0),(x1,y1),(x0,y1)]
 def octa(x0,y0,x1,y1,c): return [(x0+c,y0),(x1-c,y0),(x1,y0+c),(x1,y1-c),(x1-c,y1),(x0+c,y1),(x0,y1-c),(x0,y0+c)]
-# name: polygon (clockwise, y down), floor, ceiling, light 0..3, texture, floor char, ceiling char, kind
+# name: polygon (clockwise, y down), floor, ceiling, texture, floor char, ceiling char, kind
 TILE,BRICK,PANEL,DOOR=range(4)
 PLAIN,DOORK,LOCKED,NUKE,EXIT,SECRET=range(6)
 DOT,BLANK,NUK,SKY=0x2e,0x20,0x3a,0x20
 S=[]; NAME={}
-def sec(n,p,f,c,l=2,t=TILE,fc=DOT,cc=BLANK,k=PLAIN): NAME[n]=len(S); S.append(dict(n=n,p=p,f=round((f+B)*8),c=round((c+B)*8),l=l,t=t,fc=fc,cc=cc,k=k))
-sec('start',octa(20,104,56,140,8),0,11,3,PANEL)
-sec('d1',rect(56,118,59,126),0,0,3,DOOR,k=DOORK)
-sec('hallN',[(59,96),(115,96),(93,116),(81,116)],0,15,2)
-sec('hallE',[(115,96),(115,148),(93,128),(93,116)],0,15,2)
-sec('hallS',[(115,148),(59,148),(81,128),(93,128)],0,15,2)
-sec('hallW',[(59,148),(59,96),(81,116),(81,128)],0,15,2)
-for i in range(4): sec(f'st{i}',rect(82,92-4*i,92,96-4*i),1.5*(i+1),15,3,BRICK)
-sec('gal',rect(60,56,114,80),7.5,17,2,BRICK)
-sec('win1',rect(64,80,76,96),9,14,3,BRICK)
-sec('win2',rect(98,80,110,96),9,14,3,BRICK)
-sec('court',[(16,50),(52,50),(60,58),(60,78),(52,86),(16,86)],5,25,3,BRICK,cc=SKY)
-sec('win3',rect(34,86,42,104),6,10,3,BRICK)
-sec('p1',[(114,62),(130,62),(126,72),(114,72)],6,14,1,PANEL)
-sec('p2',[(130,62),(150,82),(143,89),(126,72)],4.5,13,1,PANEL)
-sec('walk',[(150,82),(190,82),(190,94),(143,94),(143,89)],3,16,2)
-sec('pool',rect(143,94,190,120),-1,16,2,fc=NUK,k=NUKE)
-sec('ledge',rect(143,120,190,130),0,16,2)
-sec('c1',rect(129,122,143,130),2,10,1,PANEL)
-sec('c2',rect(115,122,129,130),4,12,1,PANEL)
-sec('d3',rect(83,148,91,151),0,0,3,DOOR,k=LOCKED)
-sec('ante',rect(79,151,95,165),0,9,1,PANEL)
-sec('arena',octa(60,165,114,215,12),-2,20,3,BRICK)
-sec('d4',rect(57,186,60,194),-2,-2,3,DOOR,k=DOORK)
-sec('exit',rect(40,180,57,200),-2,8,3,PANEL,k=EXIT)
-sec('d5',rect(34,140,42,143),0,0,3,PANEL,k=SECRET)
-sec('secret',rect(28,143,48,156),0,8,3,BRICK)
+def sec(n,p,f,c,t=TILE,fc=DOT,cc=BLANK,k=PLAIN): NAME[n]=len(S); S.append(dict(n=n,p=p,f=round((f+B)*8),c=round((c+B)*8),t=t,fc=fc,cc=cc,k=k))
+sec('start',octa(20,104,56,140,8),0,11,PANEL)
+sec('d1',rect(56,118,59,126),0,0,DOOR,k=DOORK)
+sec('hallN',[(59,96),(115,96),(93,116),(81,116)],0,15)
+sec('hallE',[(115,96),(115,148),(93,128),(93,116)],0,15)
+sec('hallS',[(115,148),(59,148),(81,128),(93,128)],0,15)
+sec('hallW',[(59,148),(59,96),(81,116),(81,128)],0,15)
+for i in range(4): sec(f'st{i}',rect(82,92-4*i,92,96-4*i),1.5*(i+1),15,BRICK)
+sec('gal',rect(60,56,114,80),7.5,17,BRICK)
+sec('win1',rect(64,80,76,96),9,14,BRICK)
+sec('win2',rect(98,80,110,96),9,14,BRICK)
+sec('court',[(16,50),(52,50),(60,58),(60,78),(52,86),(16,86)],5,25,BRICK,cc=SKY)
+sec('win3',rect(34,86,42,104),6,10,BRICK)
+sec('p1',[(114,62),(130,62),(126,72),(114,72)],6,14,PANEL)
+sec('p2',[(130,62),(150,82),(143,89),(126,72)],4.5,13,PANEL)
+sec('walk',[(150,82),(190,82),(190,94),(143,94),(143,89)],3,16)
+sec('pool',rect(143,94,190,120),-1,16,fc=NUK,k=NUKE)
+sec('ledge',rect(143,120,190,130),0,16)
+sec('c1',rect(129,122,143,130),2,10,PANEL)
+sec('c2',rect(115,122,129,130),4,12,PANEL)
+sec('d3',rect(83,148,91,151),0,0,DOOR,k=LOCKED)
+sec('ante',rect(79,151,95,165),0,9,PANEL)
+sec('arena',octa(60,165,114,215,12),-2,20,BRICK)
+sec('d4',rect(57,186,60,194),-2,-2,DOOR,k=DOORK)
+sec('exit',rect(40,180,57,200),-2,8,PANEL,k=EXIT)
+sec('d5',rect(34,140,42,143),0,0,PANEL,k=SECRET)
+sec('secret',rect(28,143,48,156),0,8,BRICK)
 # things: type, x, y
 IMP,SOL,BOSS,MED,AMM,KEY,ARM,BAR=range(1,9)
 THINGS=[(SOL,70,104),(SOL,107,142),(IMP,70,64),(SOL,105,70),(IMP,28,66),(SOL,172,88),(IMP,182,125),(IMP,136,126),(SOL,87,160),
@@ -66,10 +66,9 @@ def build():
         for j in range(len(q)):
             a,b=q[j],q[(j+1)%len(q)]; nb=edge.get((b,a),255)
             L=math.dist(a,b); nx,ny=-(b[1]-a[1])/L,(b[0]-a[0])/L      # inward normal
-            lit=round(1.0*(abs(nx)>.9)+.5*(.1<abs(nx)<=.9))           # walls facing east/west are brighter
             k=S[nb]['k'] if nb<255 else 0
             sw=s['k']==EXIT and nb==255 and a[0]==b[0]==min(p[0] for p in s['p'])
-            W.append(dict(a=vi[a],b=vi[b],n=nb,nx=nx,ny=ny,sw=sw,t=DOOR if k in(DOORK,LOCKED) or sw else s['t'],lit=s['l']+lit,s=s['n']))
+            W.append(dict(a=vi[a],b=vi[b],n=nb,nx=nx,ny=ny,sw=sw,t=DOOR if k in(DOORK,LOCKED) or sw else s['t'],s=s['n']))
         s['w1']=len(W)
     assert len(vs)<=128 and len(W)<=255,(len(vs),len(W))
     return vs,W

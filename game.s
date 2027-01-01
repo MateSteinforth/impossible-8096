@@ -44,208 +44,7 @@ gs4: sta WORK,x               ; the start code and its data were where the varia
  sta WEND-256,x
  inx
  bne gs4
-; ----------------- the gun, as code: 3 pictures, two places, two pages. one lda for each of its four characters
- lda #$e8
- sta bank
- sta $fff0
- lda #<GUNC
- sta p2
- lda #>GUNC
- sta p2+1
- lda #0
- sta t3
-gg0: ldx t3
- lda p2
- sta GCL,x
- lda p2+1
- sta GCH,x
- lda #3
- sta t4
-gg1: ldx t4
- lda #$a9
- jsr emit
- lda GCHR,x
- sta t5
- jsr emit
- ldx t3
- lda GVPL,x
- sta tp
- lda GVPH,x
- sta tp+1
- lda GVAL,x
- sta q0
- lda GVAH,x
- sta q0+1
- lda #9
- sta t6
-gg2: ldy #0
-gg3: lda (tp),y
- cmp t5
- bne gg4
- lda #$8d
- jsr emit
- tya
- clc
- adc q0
- php
- jsr emit
- plp
- lda q0+1
- adc #0
- jsr emit
-gg4: iny
- cpy #26
- bne gg3
- lda tp
- clc
- adc #26
- sta tp
- bcc gg5
- inc tp+1
-gg5: lda q0
- clc
- adc #48
- sta q0
- bcc gg6
- inc q0+1
-gg6: dec t6
- bne gg2
- dec t4
- bpl gg1
- lda #$60
- jsr emit
- inc t3
- lda t3
- cmp #12
- bne gg0
-; ----------------- clearing the view, as code: one sta for each character
- ldx #0
-cg0: lda CGH,x
- beq cg1
- sta p2+1
- lda CGL,x
- sta p2
-cg1: lda #$a9
- jsr emit
- lda CGC,x
- jsr emit
- lda CGSL,x
- sta tp
- lda CGSH,x
- sta tp+1
-cg2: lda #$8d
- jsr emit
- lda tp
- jsr emit
- lda tp+1
- jsr emit
- inc tp
- bne cg3
- inc tp+1
-cg3: lda tp
- cmp CGEL,x
- bne cg2
- lda tp+1
- cmp CGEH,x
- bne cg2
- lda CGR,x
- beq cg4
- jsr emit
-cg4: inx
- cpx #5
- bne cg0
-; ----------------- low detail, as code: clearing every other column (twice, one for each page), and copying it to the next one
- lda #<IMAGE
- sta p2
- lda #>IMAGE
- sta p2+1
- ldx #3
-gh0: stx t3
- txa
- lsr
- php                       ; carry: page 0
- lda #$a2
- jsr emit
- lda #46
- jsr emit
- lda #<P0
- ldy #>P0
- plp
- bcs gh1
- lda #<P1
- ldy #>P1
-gh1: sta tp
- sty tp+1
- lda #18
- sta t4
-gh2: lda t3
- cmp #2
- bcs gh3
- lda #$bd
- jsr emad
- inc tp
- lda #$9d
- jsr emad
- dec tp
- jmp gh7
-gh3: ldy #32
- lda t4
- cmp #18
- beq gh4
- cmp #8
- bne gh5
- ldy #46
-gh4: lda #$a9
- jsr emit
- tya
- jsr emit
- lda t4
-gh5: cmp #9
- beq gh7
- cmp #10
- beq gh7
- lda #$9d
- jsr emad
-gh7: lda tp
- clc
- adc #48
- sta tp
- bcc gh8
- inc tp+1
-gh8: dec t4
- bne gh2
- lda #$ca
- jsr emit
- jsr emit
- lda #$10
- jsr emit
- lda #$c8
- cpx #2
- bcs gh9
- lda #$90
-gh9: jsr emit
- lda #$60
- jsr emit
- dex
- bpl gh0
- lda #$ff
- sta cmask
- lda #$e0
- sta bank
- sta $fff0
- jmp pset
-emad: jsr emit
- lda tp
- jsr emit
- lda tp+1
-emit: sty t0
- ldy #0
- sta (p2),y
- ldy t0
- inc p2
- bne em1
- inc p2+1
-em1: rts
+; (the code for the gun, for clearing and copying has been made before this: see start.s)
 pset: lda #>SQ1L
  sta p1+1
  lda #>SQ2L
@@ -445,9 +244,21 @@ turn: txa
  sta $e847
 tu9: rts
 ; ----------------- level done
-victory: jsr nofaces
+victory: lda st              ; no more swaps, from the next picture on
+ cmp #5
+ bcc victory
+ lda #0
  sta hdn
  sta hdn+1
+ lda #$80
+ sta gvx
+ sta gvx+1
+ lda #<T148
+ sta hfl
+ sta hfl+1
+ lda #>T148
+ sta hfh
+ sta hfh+1
  lda #32
  ldx #0
 vi0: sta $8000,x
@@ -645,7 +456,7 @@ ng4: sta dst,x
 ; one after that. st says what has been: 1 the sync, 2 line 318, 3 line 10, 4 all before line 148, 5 line 148, 6 the last one.
 ; The head of the nearest monster has two characters to a cell. The upper ones are on the screen when the picture begins. Between the
 ; fourth and the fifth line of each of its rows, from behind the beam to before it comes back, iface writes the lower ones. The sync puts
-; the upper ones back if the same picture is shown again.
+; the upper ones back if the same picture is shown again. igun does the same for the lower three rows of the view, where the gun is.
  .align 256
 irqram: pha
 irj: jmp iv
@@ -746,6 +557,9 @@ iface: txa
  sta $fff0
 ifj: jsr SWC
  jmp hnext
+igun: lda #CTL+8             ; a row of the gun
+ sta $fff0
+igj: jmp $ffff               ; (comes back to gnext, with its length)
 iv: txa
  pha
  tya
@@ -805,7 +619,18 @@ ir1a: stx shp
  sta since
  beq ir0
 irk: ldx shp                 ; the same picture again
- lda hdn,x
+ ldy gvx,x
+ bmi irk1
+ lda GRL,y
+ sta irg+1
+ lda GRH,y
+ sta irg+2
+ lda #CTL+8
+ sta $fff0
+irg: jsr $ffff
+ lda ctl
+ sta $fff0
+irk1: lda hdn,x
  beq ir0
  lda #CTL
  sta $fff0
@@ -841,12 +666,50 @@ ir3: pla
  tax
  pla
  rti
+gnext: clc
+ adc igj+1
+ sta igj+1
+ bcc ig0
+ inc igj+2
+ig0: lda ctl
+ sta $fff0
+ lda $e844
+ pla
+ rti
+gpen: clc                    ; the last but one
+ adc igj+1
+ sta igj+1
+ bcc ig1
+ inc igj+2
+ig1: lda #<GLAST             ; from the last one to line 148
+ sta $e846
+ lda #>GLAST
+ sta $e847
+ bne ig0
+glast: lda #<BTG
+ sta $e846
+ lda #>BTG
+ sta $e847
+ lda #<i148
+ sta irj+1
+ bne ig0
 ; which interrupt comes after this one, and when the one after that
 hfirst: ldx shp
  lda hep,x
  sta ifj+1
  lda hdn,x
  sta hcnt
+ lda gvx,x
+ bmi hf1
+ tax
+ lda GSL,x
+ sta igj+1
+ lda GSH,x
+ sta igj+2
+ lda #1
+ bne hf2
+hf1: lda #0
+hf2: sta gcnt
  jmp hn1
 hnext: lda ctl
  sta $fff0
@@ -872,7 +735,16 @@ hn2a: sta $e847
  lda #<iface
  ldx #3
  bne hn4
-hn3: ldx bmx
+hn3: lda gcnt
+ beq hn5
+ lda #<406
+ sta $e846
+ lda #>406
+ sta $e847
+ lda #<igun
+ ldx #4
+ bne hn4
+hn5: ldx bmx
  lda BTL,x
  sta $e846
  lda BTH,x

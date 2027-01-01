@@ -35,6 +35,29 @@ def render(blobs,w=TW,h=TH,W=20.,H=33.,ss=4,out=1):
                 if cell[r][c]==0 and any(0<=c+d<w and cell[r][c+d] for d in(-1,1)): o[r][c]=0x20
         cell=o
     return cell
+FIRE="""
+  ............
+ ../########\\..
+ .//########\\.
+ .//########\\.
+ .############.
+ .############.
+ .############.
+ .LL########JJ.
+ .LL########JJ.
+ ..L########J..
+  ............"""
+HEAP="""
+      ......
+    ..%%##%%..
+  ..%%%%%%%%%%.."""
+def picture(s):
+    """drawn by hand, 14 rows from the bottom up or in the middle. # solid, % grey, . black, blank: nothing, / \\ L J corners: cut off at the top left, top right, bottom left, bottom right"""
+    L=[r for r in s.split('\n')[1:]]; w=max(len(r.rstrip()) for r in L); m=(TW-w+1)//2; t=TH-len(L) if s is HEAP else (TH-len(L)+1)//2
+    o=[[0]*TW for _ in range(TH)]
+    for r,row in enumerate(L):
+        for c,v in enumerate(row.rstrip()): o[t+r][m+c]={'#':0xa0,'%':0x66,'.':0x20,' ':0,'/':0xe9,'\\':0xdf,'L':0x5f,'J':0x69}[v]
+    return o
 def sprites():
     F={}
     for n,k in(('imp','demon'),('sol','guard')): F[n]=[monsters.big(k,p) for p in range(4)]+[monsters.big(k,0,fall=f) for f in(.5,1)]
@@ -43,32 +66,21 @@ def sprites():
     F['key']=[render([(7,24,7,24,3.4,3.4,-1.),(7,24,7,24,1.5,1.5,-.01,5),(10,24,17,24,.9,.9,-1.),(15,24,15,28,.8,.8,-1.),(17,24,17,27,.8,.8,-1.)])]
     F['arm']=[render([(6,23,8,30,3.2,2.6,.95),(14,23,12,30,3.2,2.6,.95),(10,25,10,30,3,2.6,.75)])]
     F['bar']=[render([(10,14,10,30,6.4,6.4,.62),(4.5,17,15.5,17,.7,.7,-.8,8),(4.5,26,15.5,26,.7,.7,-.8,8),(10,10.5,10,10.5,4.5,3,-.3,7)])]
-    F['fir']=[render([(10,16.5,10,16.5,7,7,-.5),(10,16.5,10,16.5,4.2,4.2,-1.,5)],out=0)]
+    F['fir']=[picture(FIRE)]
+    for n in('imp','sol'): F[n][5]=picture(HEAP)            # dead: low and dim, so that it is not taken for something that matters
     ex=[(10+7*math.cos(a)*q,16+11*math.sin(a)*q,10+3*math.cos(a),16+5*math.sin(a),2.2,3.2,-(1. if i%2 else .42),i%3) for i,(a,q) in enumerate((k*.785,1 if k%2 else .7) for k in range(8))]
     F['exp']=[render(ex+[(10,16,10,16,4,4,-1.,5)],out=0)]
     return F
-def gun():
-    """the shotgun as seen by its owner: 26 x 9 cells, three frames: rest, flash, pump"""
-    W,H,w,h=26.,21.6,26,9
-    def g(k,f):
-        B=[]
-        if f: B+=[(13,3.2,13,3.2,3.6,3.6,-1.,1)]+[(13,3.5,13+7*math.cos(a),3.5+4.2*math.sin(a),1.6,.4,-1.,0) for a in [q*.7-3.4 for q in range(6)]]
-        B+=[(11.6,6+k,10.6,26,1.5,2.2,.9,2),(14.4,6+k,15.4,26,1.5,2.2,.55,2)]
-        p=2*k
-        B+=[(13,12.5+p,13,16.5+p,3.4,3.8,.42,5),(3,27,8.4,17+p,3.6,2.6,1.0,7),(8.4,17+p,10.4,14.5+p,2.6,1.9,1.2,8),(24,27,18.4,19,3.6,2.6,1.0,7),(18.4,19,16.6,17.5,2.4,1.9,1.2,8)]
-        return render(B,w,h,W,H,out=1)
-    return [g(0,0),g(0,1),g(2.5,0)]
 QUAD=[0x20,0x7e,0x7c,0xe2,0x7b,0x61,0xff,0xec,0x6c,0x7f,0xe1,0xfb,0x62,0xfc,0xfe,0xa0]   # bits: 1 top left, 2 top right, 4 bottom left, 8 bottom right
 if __name__=='__main__':
     import subprocess,sys
     from t import GL
-    F=sprites(); L=[f for v in F.values() for f in v]; cv=[[0x20]*150 for _ in range(16*3+12)]
+    F=sprites(); L=[f for v in F.values() for f in v]; cv=[[0x20]*150 for _ in range(16*3)]
     def put(c,r0,c0):
         for r,row in enumerate(c):
             for x,v in enumerate(row):
                 if v: cv[r0+r][c0+x]=v
     for i,f in enumerate(L): put(f,1+16*(i//6),1+22*(i%6))
-    for i,f in enumerate(gun()): put(f,49,1+28*i)
     o=bytearray()
     for r in cv:
         for y in range(8):

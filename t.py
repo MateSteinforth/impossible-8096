@@ -11,10 +11,15 @@ def pixels(rows,title=False,low={}):
         q=bytes(low.get((i,c),v) for c,v in enumerate(r)); return b''.join(GL[c][y*8:y*8+8] for y in range(8) for c in (r if y<4 else q))
     return b''.join(row(i,r) for i,r in enumerate(rows[:18]))+bytes(4*384)+b''.join(px(r,4 if i<(1 if title else 5) else 8) for i,r in enumerate(rows[18:22 if title else 24]))
 def halves(P,page):
-    """the head with two characters to a cell on this page, from the code that changes it: {(row, column): (upper, lower)}"""
-    if 'SWC' not in P.l or not P.rd('hdn',2)[page]: return {}
-    n,e,A,B=P.rd('hdn',2)[page],P.rd('hep',2)[page],P.rd('SWC',198),P.rd('RSC',198)
-    return {divmod((A[x+6+5*k]<<8)+k+A[x+1]-0x8000-864*page,48):(B[x+3+5*k],A[x+3+5*k]) for x in range(e,e+33*n,33) for k in range(6)}
+    """the cells with two characters on this page, from the code that changes the head, and from the picture of the gun: {(row, column): (upper, lower)}"""
+    H={}
+    if 'gvx' in P.l and P.rd('gvx',2)[page]<128:
+        import gun
+        for r,R in enumerate(gun.pictures()[P.rd('gvx',2)[page]>>1]): H.update({(18-gun.GR+r,24-gun.W//2+c):v for c,v in enumerate(R) if v[0]!=v[1]})
+    if 'SWC' in P.l and P.rd('hdn',2)[page]:
+        n,e,A,B=P.rd('hdn',2)[page],P.rd('hep',2)[page],P.rd('SWC',198),P.rd('RSC',198)
+        H.update({divmod((A[x+6+5*k]<<8)+k+A[x+1]-0x8000-864*page,48):(B[x+3+5*k],A[x+3+5*k]) for x in range(e,e+33*n,33) for k in range(6)})
+    return H
 def film(P,page,rows):
     """pixels of these rows with the head as the beam shows it, no matter which half is in the screen memory right now"""
     H=halves(P,page); R=[bytearray(r) for r in rows]

@@ -6,7 +6,7 @@
 typedef uint8_t u8; typedef uint16_t u16; typedef uint64_t u64;
 typedef struct { u8 ram[0x8000],scr[0x800],ext[0x10000],io[0x800],crtc[18],ctrl,a,x,y,s,p,irq,idx,pad; u16 pc; u8 pad2[2];
  u64 cyc,nexti,period,acc[0x10000],hit[0x10000],inc[0x10000],calls[0x10000]; u8 brk[0x10000];
- u64 t0[512]; u16 tgt[512]; u8 sp0[512]; int depth; u64 t1,fs,tears; int t1on,t1arm,latch; u16 pc0,tpc; int tline; u8 kb[16],port,ier; int lo[18][256],hi[18][256]; u64 nl; int ch,yc,adj,ma,row,de,line,lost,len; u16 da[2][600]; u8 dy[2][600],don[2][600],cap[2][600][48];  int s0,s1,slo,shi; u64 sn,sbad,sfar,smiss; int sh[64];} M;
+ u64 t0[512]; u16 tgt[512]; u8 sp0[512]; int depth; u64 t1,fs,tears; int t1on,t1arm,latch; u16 pc0,tpc; int tline; u8 kb[16],port,ier; int lo[18][256],hi[18][256]; u64 nl; int ch,yc,adj,ma,row,de,line,lost,len; u16 da[2][600]; u8 dy[2][600],don[2][600],cap[2][600][48];  int s0,s1,slo,shi; u64 sn,sbad,sfar,smiss; int sh[64]; u8 sg[0x10000];} M;
 int msize(void){return sizeof(M);}
 static u8 rd(M*m,u16 a){
  if(a<0x8000)return m->ram[a];
@@ -38,10 +38,10 @@ int framelen(M*m){return m->len;}
 static void wr(M*m,u16 a,u8 v){
  if(a<0x8000){m->ram[a]=v;return;}
  if(a==0xfff0){m->ctrl=v;return;}
- if(a<0xe800&&m->pc0>=0x200&&m->pc0<0x400&&!(a<0x9000&&(m->ctrl&0x20)))m->smiss++;
+ if(a<0xe800&&(m->pc0>=0x200&&m->pc0<0x400||m->sg[m->pc0]&&(m->ctrl&8))&&!(a<0x9000&&(m->ctrl&0x20)))m->smiss++;
  if((m->ctrl&0x20||!(m->ctrl&0x80))&&a<0x9000){
   int o=a&0x7ff,w=m->crtc[1]*2,pg=o>=864; if(w==48&&m->fs&&o<1728&&pg==(m->latch!=0)){ /* the view, on the page being shown */
-   int line=(int)(m->cyc-m->fs)/51; if(m->pc0>=m->s0&&m->pc0<m->s1){ if(m->scr[o]!=v){ /* the lower half of a character of a head: how long after the beam has left its fourth line? the fifth begins 51 cycles later */
+   int line=(int)(m->cyc-m->fs)/51; if(m->pc0>=m->s0&&m->pc0<m->s1||m->sg[m->pc0]&&(m->ctrl&8)){ if(m->scr[o]!=v){ /* the lower half of a character of a head: how long after the beam has left its fourth line? the fifth begins 51 cycles later */
     int q=o-864*pg,d=(int)(m->cyc+4-m->fs)-((q/48*8+3)*51+q%48/2+1); m->sn++; if(d<0||d>=51)m->sbad++; if(d<m->slo)m->slo=d; if(d>m->shi)m->shi=d; if(d<-4||d>54)m->sfar++; m->sh[d<0?0:d>63?63:d]++; }}
    else if(line<8*((o-864*pg)/48+1)&&m->scr[o]!=v){m->tears++;m->tpc=m->pc0;m->tline=line;}}
   m->scr[o]=v;
@@ -121,4 +121,5 @@ u64 tears(M*m,int*pc,int*line){*pc=m->tpc;*line=m->tline;return m->tears;}
 int regs(M*m){return m->pc;}
 int span(M*m,int r,int v,int hi){return hi?m->hi[r][v]:m->lo[r][v];}
 void swaps(M*m,int a,int b){m->s0=a;m->s1=b;m->slo=999;m->shi=-999;m->sn=m->sbad=m->sfar=m->smiss=0;memset(m->sh,0,sizeof m->sh);}   /* where the code is that changes heads; starts counting */
+void swapg(M*m,int a,int b){for(;a<b;a++)m->sg[a]=1;}                /* and the code that changes the gun */
 int swapped(M*m,int*o){o[0]=m->slo;o[1]=m->shi;o[2]=(int)(m->sbad+m->smiss);memcpy(o+3,m->sh,sizeof m->sh);return (int)m->sn;}

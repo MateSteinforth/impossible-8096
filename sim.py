@@ -7,7 +7,7 @@ def lib():
     so=os.path.join(d,'sim-%x.so'%(os.stat(src).st_mtime_ns))
     if not os.path.exists(so): t=so+'.%d'%os.getpid(); subprocess.run(['cc','-O2','-w','-shared','-fPIC','-o',t,src],check=True); os.rename(t,so)
     L=ctypes.CDLL(so); L.run.argtypes=[ctypes.c_void_p,ctypes.c_uint64]; L.setup.argtypes=[ctypes.c_void_p,ctypes.c_int,ctypes.c_uint64]
-    L.peek.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.peek.restype=ctypes.c_uint8; L.poke.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.regs.argtypes=[ctypes.c_void_p]; L.key.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.port.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.tears.argtypes=[ctypes.c_void_p]+[ctypes.POINTER(ctypes.c_int)]*2; L.tears.restype=ctypes.c_uint64; L.shown.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.framelen.argtypes=[ctypes.c_void_p]; L.caught.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.caught.restype=ctypes.POINTER(ctypes.c_uint8*48); L.span.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*3; L.swaps.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.swapped.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_int)]; return L
+    L.peek.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.peek.restype=ctypes.c_uint8; L.poke.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.regs.argtypes=[ctypes.c_void_p]; L.key.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.port.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.tears.argtypes=[ctypes.c_void_p]+[ctypes.POINTER(ctypes.c_int)]*2; L.tears.restype=ctypes.c_uint64; L.shown.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.framelen.argtypes=[ctypes.c_void_p]; L.caught.argtypes=[ctypes.c_void_p,ctypes.c_int]; L.caught.restype=ctypes.POINTER(ctypes.c_uint8*48); L.span.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*3; L.swaps.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.swapg.argtypes=[ctypes.c_void_p]+[ctypes.c_int]*2; L.swapped.argtypes=[ctypes.c_void_p,ctypes.POINTER(ctypes.c_int)]; return L
 class Head(ctypes.Structure):
     _fields_=[('ram',ctypes.c_uint8*0x8000),('scr',ctypes.c_uint8*0x800),('ext',ctypes.c_uint8*0x10000),('io',ctypes.c_uint8*0x800),('crtc',ctypes.c_uint8*18),
      *[(k,ctypes.c_uint8) for k in 'ctrl a x y s p irq idx pad'.split()],('pc',ctypes.c_uint16),('pad2',ctypes.c_uint8*2),('cyc',ctypes.c_uint64),('nexti',ctypes.c_uint64),('period',ctypes.c_uint64),
@@ -65,7 +65,11 @@ class Sim:
         p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','gray','-s','384x144','-i','-','-vf',f"format=rgb24,lutrgb=r='val*0.40':g='val*0.84':b='val*0.27',scale={384*wide}:{288*wide}:flags=neighbor",'-frames:v','1',fn],stdin=subprocess.PIPE); p.communicate(s.beam())
     def swaps(s,start=False):
         """(heads in two halves: characters changed, how many not between the fourth and the fifth line, least and most cycles after the beam: 0 to 50 is right)"""
-        if start: s.L.swaps(s.p,s.l['SWC'],s.l['SWC']+198); return
+        if start: 
+            s.L.swaps(s.p,s.l['SWC'],s.l['SWC']+198)
+            if 'GSL' in s.l:
+                s.L.swapg(s.p,s.l['GUNR'],s.l['GUNE'])
+            return
         o=(ctypes.c_int*67)(); n=s.L.swapped(s.p,o); s.late=list(o[3:]); return n,o[2],o[0],o[1]
     # ---- profile
     def zero(s):

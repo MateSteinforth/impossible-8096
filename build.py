@@ -2,18 +2,17 @@
 """DOOM for the PET 8096: builds doom.prg from engine.s, columns.py, game.s, things.s and level.py"""
 import math,os,re
 from asm6502 import assemble
-import level,art,columns,hud,words,monsters,pack
+import level,art,columns,hud,words,monsters,pack,gun
 OUT=os.environ.get('OUT','doom')
 CG=open('/Applications/vice-arm64-gtk3-3.10/VICE.app/Contents/Resources/share/vice/PET/characters-2.901447-10.bin','rb').read()
 vs,W=level.build(); S=level.S
-# ---- shades: per texture five characters from dark to bright
+# ---- walls: outlines. those that face the sun are solid
 LINE=[0x63,0x45,0x44,0x43,0x40,0x46,0x52,0x64]            # thin line at pixel row 0..7
 LOW=[0xa0,0xe3,0xf7,0xf8,0x62,0x79,0x6f,0x64]             # filled from pixel row 0..7 down
 UPP=[0x20,0x63,0x77,0x78,0xe2,0xf9,0xef,0xe4]             # filled above pixel row 0..7
-STY=[[0x2e,0x5b,0x66,0xdb,0xa0,0xa0,0xa0,0xa0],[0x2e,0x72,0x66,0xf2,0xa0,0xa0,0xa0,0xa0],
-     [0x3a,0x5d,0x66,0xdd,0xa0,0xa0,0xa0,0xa0],[0x2d,0x43,0x66,0xc3,0xc3,0xa0,0xa0,0xa0]]
-WCH=[c for t in STY for c in t]
-bright=lambda k: k&7>=3
+WALL=[(0x5b,0x20),(0x72,0x20),(0x5d,0x20),(0x43,0x43),(0xa0,0xa0)]       # tiles, bricks, panels, doors, sun: close to the player, farther away
+NEAR=float(os.environ.get('NEAR','6')); SUN=eval(os.environ.get('SUN','(1,0)'))
+for w in W: w['cl']=4 if w['t']!=level.DOOR and w['nx']*SUN[0]+w['ny']*SUN[1]>.6 else w['t']
 
 # ---- walls. For a flat wall 1/distance is linear across the screen: s(x) = 1536/d * U(x), y = height * s / 128 eighths of a row
 clamp=lambda v,a,b: max(a,min(b,v))
@@ -31,23 +30,23 @@ EXPR=[min(100,round(v/8)) for v in ydist[LG:]]
 sn=lambda a: math.sin(a*math.pi/128); cs=lambda a: math.cos(a*math.pi/128)
 U0=[round(UU*(cs(a)+sn(a)*47/48))&65535 for a in range(256)]; ST=[round(-UU*sn(a)/24) for a in range(256)]
 SN16=[min(65535,round(65536*sn(q))) for q in range(65)]
-# brightness 1..4 = 1.1 * light - log2(distance / 7) + 1.1, on the scale of LOGT + 40n + 44 * light
-NWC=256+360+44*4+LG
-dark=[clamp(round((t-LG)/LG-8.89),1,4) for t in range(NWC)]
-WCT=[[STY[t][d] for d in dark] for t in range(4)]
+# from here on a wall is close, on the scale of LOGT + 40n: 15 units * 2^(8.89 - t / 40) away
+NFAR=round(LG*(1+8.89+math.log2(15/NEAR)))
 T=dict(SINM=[round(255*abs(math.sin(a*math.pi/128))) for a in range(256)],SINS=[128 if a>128 else 0 for a in range(256)],
  ETB=[LOW[y&7] for y in range(160)],ETD=[LINE[y&7] for y in range(160)],EBB=[UPP[y&7] for y in range(160)])
 keys=[(4,1,1),(2,1,2),(3,0,4),(3,1,8),(5,0,16),(5,1,32),(8,2,64),(3,4,128),(0,4,1),(2,7,2),(5,7,4),(3,7,8),(7,4,64),(7,7,2)]
 P=dict(
  VXT=[v[0] for v in vs],VYT=[v[1] for v in vs],
  WV0=[w['a'] for w in W],WV1=[w['b'] for w in W],WN=[w['n'] for w in W],WTX=[w['t']<<3 for w in W],
- WNX=[round(255*abs(w['nx'])) for w in W],WNY=[round(255*abs(w['ny'])) for w in W],WNS=[(128 if w['nx']<0 else 0)|(64 if w['ny']<0 else 0) for w in W],
+ WNX=[round(255*abs(w['nx'])) for w in W],WNY=[round(255*abs(w['ny'])) for w in W],WNS=[(128 if w['nx']<0 else 0)|(64 if w['ny']<0 else 0)|w['cl'] for w in W],
  WLL=[round(64*math.dist(vs[w['a']],vs[w['b']])+64)&255 for w in W],WLH=[round(64*math.dist(vs[w['a']],vs[w['b']])+64)>>8 for w in W],
  WLN=[min(255,round(math.dist(vs[w['a']],vs[w['b']]))+1) for w in W],WK=[],WX=[],WPH=[],
  SF=[s['f'] for s in S],SC=[s['c'] for s in S],SFC=[s['fc'] for s in S],SW0=[s['w0'] for s in S],SW1=[s['w1'] for s in S],SST=[s['w0'] for s in S],SK=[s['k'] for s in S])
 plane=lambda w: (round(w['nx'],6),round(w['ny'],6),round(w['nx']*vs[w['a']][0]+w['ny']*vs[w['a']][1],6))
 P['NARROW']=[1,2]
-P['WPL']=[0 if not i or W[i-1]['s']!=w['s'] or plane(W[i-1])!=plane(w) else 1 if (W[i-1]['t'],W[i-1]['lit'])==(w['t'],w['lit']) else 2 for i,w in enumerate(W)]     # goes on from the wall before it: 1, 2 with another surface
+WPL=[int(i>0 and W[i-1]['s']==w['s'] and plane(W[i-1])==plane(w)) for i,w in enumerate(W)]       # goes on from the wall before it
+nxw=lambda i: i+1 if i+1<len(W) and W[i+1]['s']==W[i]['s'] else next(k for k,w in enumerate(W) if w['s']==W[i]['s'])
+P['WNS']=[v|p<<3|(32 if W[nxw(i)]['n']<255 else 0) for i,(v,p) in enumerate(zip(P['WNS'],WPL))]       # 32: the next wall is an opening
 DIAG=[]
 for w in W:                                                 # 0: faces +x, 1: -x, 2: +y, 3: -y, 4: anything else
     k=next((k for k,n in enumerate(((1,0),(-1,0),(0,1),(0,-1))) if abs(w['nx']-n[0])+abs(w['ny']-n[1])<1e-6),4); c=vs[w['a']][k//2] if k<4 else len(DIAG)
@@ -61,8 +60,8 @@ T2N=[cyc(148,x) for x in(153,169)]                   # from the status bar to it
 P.update(SN16L=[v&255 for v in SN16],SN16H=[v>>8 for v in SN16],
  RC=[min(255,int(127*256/(f+.5))) for f in range(128,256)],COLT=[round(24*q/126.5) for q in range(128)],
  LD=[LG+round(LG*math.log2(128/(t+.5))) for t in range(128,256)],LUL=[LUT(a)&255 for a in range(256)],LUH=[LUT(a)>>8 for a in range(256)],EOL=[LG*min(n,9)&255 for n in range(16)],EOH=[LG*min(n,9)>>8 for n in range(16)],
- M40=[40*i for i in range(7)],NEED=[1]+[(1 if q>2 else 0)|(2 if q//3==1 else 0)|(4 if q%3==1 else 0) for q in range(1,9)]+[1],ACT=[4,0,6,6,5,0,7,0,0,0,0,0,5,0,0,0],R3=[152+3*max(0,(y>>3)-1) for y in range(160)],
- CTA=[160+max(0,3*((y>>3)-1)) for y in range(88)],CBA=[192+3*(19-max(10,y>>3)) for y in range(153)],
+ M40=[40*i for i in range(7)],NEED=[1]+[(1 if q>2 else 0)|(2 if q//3 in(1,3) else 0)|(4 if q%3==1 else 0) for q in range(1,12)]+[1],ACT=[4,0,6,6,5,0,7,0,0,0,0,0,5,0,0,0],R3=[v for r in range(20) for v in(152+3*max(0,r-1),160+max(0,3*(r-1)),192+3*(19-max(10,r)),0,0,0,0,0)][:155],      # by rows: where the chains CHG, CHT and CHB begin
+
  CRT=columns.CRT,PGH=[16,16|432>>8],PGL=[0,432&255],BR4=[19,21],BR6=[4,6],BR7=[18,20],BTL=[v&255 for v in T2N],BTH=[v>>8 for v in T2N])
 # ---- things
 F=art.sprites(); FR_=[f for v in F.values() for f in v]; first={}; n=0
@@ -96,15 +95,15 @@ P.update(LLEN=[0]+[len(l) for l in LAB],LOFF=[0]+[sum(len(x) for x in LAB[:i]) f
 # joysticks: what the four directions mean (1 ahead, 2 back, 4 and 8 turn, 16 and 32 sidestep, 64 fire)
 fire=lambda n,a: 64|a&~3 if n&3==3 else a                    # two-stick wiring: fire pulls up and down at once
 P.update(JMAIN=[fire(n,n) for n in range(16)],JSIDE=[fire(n,n&3|(n&12)<<2) for n in range(16)],JSI=[(n&3)<<2|n>>2 for n in range(16)])
-ART=dict(SPRD=SPR,GUND=[v for g in art.gun() for r in g for v in r])
+ART=dict(SPRD=SPR,GUND=gun.data())
 # ---- memory
 zp='''p1,2 p2,2 p3,2 p4,2 mlo mq dl dh tl th oxl oxh oyl oyh dxl dxh dyl dyh sdx sdy ssin scos
 rl rh fl fh f8 rs vtx cnt t0 t1 t2 t3 t4 t5 t6 hm m1l m1h m2l m2h apl aph afl afh ap,2 ap2,2 bp,2 bp2,2 qa lu,2 uul uuh eol eoh
-wch vctl yb yu yl ya yz ve eu,2 ed,2 e3,2 e4,2 wcp,2 seam pk hc hf wo fa act odd fch_
+wch vctl yb yu yl ya yz ve eu,2 ed,2 e3,2 e4,2 seam nln pk hc hf wo fa act odd fch_
 sec wi wend wbeg wst ncov lpl lod lodc latc quiet cmask xl lbn wx1 wx2 xs xe nsec open qh qt ne ncl grp frame ang page flip since
 pxl pxh pyl pyh psec ez keys kt tick ltick dt csec crad ddl ddh frb,2 tp,2 q0,2 nn dx8 dy8 lt1 cp ul uh usl ush r0 r1 thing tfl tfh tfx anl anh stp0 stp1 ftop sx1 sx2 vm,18 msg,2 klat know st shp bmd bmx bank boot bcnt bbusy ltp,2 lsd lwt ldt lcur lnxt melt lp lc lh lold lnew lre
-ctl sbk hs0 hsel htop hlx hli hlim hn hk hcx hcnt hdn,2 hfl,2 hfh,2 hll,2 hlh,2 hep,2 hq0,2 hq1,2 hq2,2 hq3,2'''
-FREEL=92                                                   # the page being shown may be cleared from this line on
+ctl sbk hs0 hsel htop hlx hli hlim hn hk hcx hcnt hdn,2 hfl,2 hfh,2 hll,2 hlh,2 hep,2 gvx,2 gvn gon gcnt wan nst solo virg nrg rlo cvr npr lrl hq0,2 hq1,2 hq2,2 hq3,2'''
+GD=int(os.environ.get('GD','10')); FREEL=92                                                   # the page being shown may be cleared from this line on
 syms=dict(CTL=0xe4,T318=cyc(288,318)-41,T10=cyc(318,392+10),T148=cyc(10,148)-5,LATEH=-(-(10+392-387)*51//256),FREEH=int((148-FREEL)*51/256),NONH=16|1008>>8,NONL=1008&255,DRIP=0x300,BAR=columns.BAR,BARH=16|864>>8,BARL=864&255,CAMMO=hud.AMMO,CHEALTH=hud.HEALTH,CARMOR=hud.ARMOR,CFACE=hud.FACE,CKEY=hud.KEYX); a=2
 for z in zp.split():
     n,_,l=z.partition(','); l=int(l or 1)
@@ -115,14 +114,14 @@ for i,n in enumerate(('SQ1L','SQ1H','SQ2L','SQ2H')): syms[n]=0x7800+512*i       
 a=WORK=0x6e00
 NENT=14; NT0=len(level.THINGS); NT=NT0+8
 VARL=[(k,1) for k in 'vars sdur sfr sfd sfp sfn dbl scx twk tht tzz top bot nrow wid lx rx vsl vsh seen nlist tgt mdt pdt alert health ammo armor key dead won hud ouch kills gunt usek ukey fwall chit msgt nuke frac secs mins any boom lamm lhea larm lfac vend'.split()]
-for n,l in (('tops',48),('bots',48),('VS',128),('VFLG',128),('VCOL',128),('PC',5),('PL',5),('QC',5),('QL',4),('close',1),('touch',1),('QS',40),('QA',40),('QB',40),('QO',40),*[(k,NENT) for k in 'ENR ETOP EBOT EWID ELX ETH ECL EXS EXE EKEY ORD'.split()],('LBI',4),('LBS',4),('LBE',4),('CLT',256),('CLB',256),('SHEAD',len(S)),('TNEXT',NT),('GCL',12),('GCH',12),('inj',1),('joyr',1),('joym',1),('seed',1),('psave',5),('oldp',5),*VARL,*[(k,NT) for k in 'txl txh tyl tyh tsec ttyp tst ttm thp tvis tvx tvy tz'.split()],('SCNT',len(S)),('dst',8),('dtm',8)): syms[n]=a; a+=l
+for n,l in (('tops',48),('bots',48),('VS',128),('VFLG',128),('VCOL',128),('PC',5),('PL',5),('QC',5),('QL',4),('close',1),('touch',1),('QS',40),('QA',40),('QB',40),('QO',40),*[(k,NENT) for k in 'ENR ETOP EBOT EWID ELX ETH ECL EXS EXE EKEY ORD'.split()],('LBI',4),('LBS',4),('LBE',4),('STL',4),('STH',4),('QW',40),('RGA',12),('RGB',12),('CLT',256),('CLB',256),('SHEAD',len(S)),('TNEXT',NT),('inj',1),('joyr',1),('joym',1),('seed',1),('psave',5),('oldp',5),*VARL,*[(k,NT) for k in 'txl txh tyl tyh tsec ttyp tst ttm thp tvis tvx tvy tz'.split()],('SCNT',len(S)),('dst',8),('dtm',8)): syms[n]=a; a+=l
 WEND=syms['WEND']=a; print('work ram up to %04x'%a); assert a<=0x7800,hex(a)
-sx,sy=38,122; syms.update(WORK=WORK,NLOOP=22,STX=sx,STY=sy,STS=level.where(sx,sy),KN=len(keys),NT=NT,NT0=NT0,NENT=NENT,NMONS=sum(t[0]<4 for t in level.THINGS),NBAR=sum(t[0]==8 for t in level.THINGS),NS=len(S),ND=len(doors),NV=len(vs),P0=columns.PAGE[0],P1=columns.PAGE[1],**{'TX_'+k:i for i,k in enumerate(TX)},NMON=sum(t[0]<4 for t in level.THINGS),SWITCH=[i for i,w in enumerate(W) if w['sw']][0],
+sx,sy=38,122; syms.update(NFAR=NFAR,WORK=WORK,NLOOP=28,STX=sx,STY=sy,STS=level.where(sx,sy),KN=len(keys),NT=NT,NT0=NT0,NENT=NENT,NMONS=sum(t[0]<4 for t in level.THINGS),NBAR=sum(t[0]==8 for t in level.THINGS),NS=len(S),ND=len(doors),NV=len(vs),P0=columns.PAGE[0],P1=columns.PAGE[1],**{'TX_'+k:i for i,k in enumerate(TX)},NMON=sum(t[0]<4 for t in level.THINGS),SWITCH=[i for i,w in enumerate(W) if w['sw']][0],
  ARX=74,ARY=184,ARS=level.where(74,184),VARS=syms['vend']-syms['vars'],**{'SFX_'+k:i for i,k in enumerate(SND)},**{'MS_'+k:i for i,k in enumerate(MSG)})
 assert syms['VARS']<256
 assert [t[0]<4 for t in level.THINGS]==sorted([t[0]<4 for t in level.THINGS],reverse=True) and [t[0]!=8 for t in level.THINGS if t[0]>3]==sorted(t[0]!=8 for t in level.THINGS if t[0]>3)   # monsters, barrels, the rest
 P.update(VMT=[min(13,(14*256//n*i+(14*256//n)//2)>>8) for n in range(1,19) for i in range(n)],VMO=[0]+[n*(n-1)//2 for n in range(1,19)])
-P.update(NSX=[8-n.bit_length() for n in range(256)],PJ=[0]*8,GCHR=[0xa0,0x66,0x20,0x3a])
+P.update(NSX=[8-n.bit_length() for n in range(256)],PJ=[0]*8)
 # things: direction and distance by logarithms. an angle is 1/1024 of a circle, LGT has 32 steps to an octave
 NANG=182; rad=lambda a: a*math.pi/512; syms['NANG']=NANG
 P.update(LGT=[0]+[min(255,round(32*(math.log2(v+.5)+1))) for v in range(1,128)],ATN=[round(math.atan(2**(-q/32))*512/math.pi) for q in range(256)],
@@ -148,15 +147,23 @@ D=dict(IMG); D['LHUH'][:]=[(EXT['EXPU']+v)>>8 for v in LH]; D['LHDH'][:]=[(EXT['
 VT=[]; nv=4*len(vs)                                         # vertex tables: the first block, also behind the screen, then
 for a,c,n in((0x8000,0xc0,40),(0x8000,0xc4,10),(0x9000+48*191,0xc4,7)): VT+=[(a+nv*i,c) for i in range(n)]; assert a+nv*n<=(0x9000 if (a,c)==(0x8000,0xc4) else 0xc000)
 while len(VT)<64: ext(f'VT{len(VT)}',nv); VT.append((ex-nv,0xc0))         # around the logarithms (9000 in the second); the rest here
-ext('WCT',4*NWC); print('extra memory: third block up to %04x'%ex); assert ex<=0xfff0
+print('extra memory: third block up to %04x'%ex); assert ex<=0xfff0
 P.update(VTL=[v[0]&255 for v in VT],VTH=[v[0]>>8 for v in VT],VTB=[v[1] for v in VT],QJ=[25*max(0,n.bit_length()-1) for n in range(128)])
-P['WCL']=[EXT['WCT']+NWC*w['t']+44*w['lit']&255 for w in W]; P['WCH_']=[EXT['WCT']+NWC*w['t']+44*w['lit']>>8 for w in W]
+# lines along steep edges: characters that join up, from corner to corner or flat on the bottom of the row. how steep an edge is follows from the
+# logarithms of its height, its distance and the angle of the wall. NSL: eighths of a row per column
+NTM=int(os.environ.get('NTM','4')); NSL=eval(os.environ.get('NSL','[3,4,5,7]')); THR=float(os.environ.get('THR','2.6'))
+LSC=YK*UU/24/256/S0                                         # eighths of a row per column = LSC * |sin| * 2^((logarithms - LG) / LG)
+CTR=round(LG+LG*math.log2(THR/LSC)+LG*math.log2(255)); CT=CTR+2*EXT['EXPU']&65535; assert EXT['EXPD']-EXT['EXPU']==1024 and EXT['EXPU']&255==0
+SI=[columns.sites(*divmod(q,3)) for q in range(12)]+[columns.sites(-1,0)]
+P.update(STPO=[0,0,2,0,0,2,1,1,3,0,0,2,0],PBIT=[1,2,0,0]); syms.update(MIDL=24,MIDW=14,SQMIN=48,NPR=25,**{k:0x100+25*i for i,k in enumerate(['RQX','RQO','RQP','RQN','RQC'])}); P.update(SND=[sum((v!=0)<<i for i,v in enumerate(t)) for t in SI],SCT=[round(LG*math.log2((a+b)/2/THR)) for a,b in zip(NSL,NSL[1:])],TSN=NSL)
+syms.update(CT=CT,NSL=len(NSL),NTS=2*len(NSL),SMIN=12,EOMIN=max(0,CTR-LH[255]-LH[max(abs(s[k]-v['f']-42) for s in S for v in S for k in 'fc')])); SITES=[v for t in SI for v in t]; TSA=[]
+P['WNEAR'],P['WFAR']=[list(v) for v in zip(*WALL)]
 del P['WTX']
 # pictures: the fourth block, loaded as two characters to a byte
 # the monsters in their true size, 2 to 8 rows: a row is stored once. they go wherever there is room: behind the tables in the extra memory,
 # behind the variables and behind the program
-MR,ML,MU,MW,HR,HO=monsters.tables(); SMALL={'X':(ex,0xfff0),'W':(WEND,0x7800),'Z':(None,WORK)}; PUT={'X':[],'W':ML+MU,'Z':MW[:]}; RB={}
-syms.update(SML=WEND,HU=WEND+len(ML),SWC=0x200,RSC=0x338)
+MR,ML,MU,MW,HR,HO=monsters.tables(); SMALL={'X':(max(ex,0xf000),0xfff0),'W':(WEND,0x7800),'Z':(None,WORK)}; PUT={'X':[],'W':ML+MU,'Z':MW[:]}; RB={}
+syms.update(SML=WEND,HU=WEND+len(ML),SWC=0x200,RSC=0x338,NLN=28,LNX=0x2c6,LNC=0x2c6+28,LNA=0x2c6+56,LNB=0x2c6+84)      # between the two: up to 28 lines along the ends of walls
 for k,v in sorted(MR.items(),key=lambda x:-len(x[1])):
     z=next(z for z,(a,b) in SMALL.items() if z=='Z' or len(PUT[z])+len(v)<=b-a); RB[k]=(z,len(PUT[z])); PUT[z]+=v
 syms['HW']=syms['ZS']=ZS=WORK-len(PUT['Z']); SMALL['Z']=(ZS,WORK); RBA=[SMALL[RB[k][0]][0]+RB[k][1] if k in RB else 0 for k in range(16)]
@@ -166,7 +173,10 @@ P.update(RBL=[v&255 for v in RBA],RBH=[v>>8 for v in RBA],HR=HR,HO=HO,HC0=[0,0,0
  SMF=[(i%6+i//6*4)*monsters.POSE if i<12 and i%6<4 else 255 for i in range(len(FR_))],SMW=[0,0]+[monsters.SIZE[n if n!=7 else 6] for n in range(2,9)],
  HTL=[at(r)&255 for r in range(2,12)],HTH=[at(r)>>8 for r in range(2,12)],HAL=[columns.row(p,r+1)&255 for p in(0,1) for r in range(2,12)],HAH=[columns.row(p,r+1)>>8 for p in(0,1) for r in range(2,12)],
  HEP=[99*p+33*(3-n) for p in(0,1) for n in(1,2,3)])
-HK=syms['HK']=cyc(10,148)-5-2                                # both ways together
+HK=cyc(10,148)-5-2                                         # both ways together
+GW,GR,GF=gun.W,gun.GR,gun.GR-gun.SW; GL1=8*(18-gun.SW)+3    # the gun: GR rows at the bottom of the view, GF of them without halves; the first line with a change
+TG=(GL1-10)*51-21+GD; syms.update(GLAST=HK-TG-(gun.SW-1)*408,BTG=T2N[1],FREEG=round((GL1-FREEL)*51/256))      # from line 10 to the first row of the gun in halves. without a gun, with it:
+for k,v in(('T0',(syms['T148'],TG)),('HK',(HK,TG-2))): P[k+'L']=[x&255 for x in v]; P[k+'H']=[x>>8 for x in v]
 # pictures: the fourth block
 ex=0xc000
 ext('STRIP',960); nib=words.nibbles(); P.update(WORDS=[2*v for v in words.WORDS],SBL=[EXT['STRIP']+120*i&255 for i in range(8)],SBH=[EXT['STRIP']+120*i>>8 for i in range(8)],QUADT=art.QUAD)
@@ -174,14 +184,29 @@ for k,v in ART.items():
     if k=='GUND': EXT[k]=syms[k]=0xf200                     # only until the gun is code
     else: ext(k,len(v))
     syms['d_'+k]=pack.pack(v)
-for v in range(12):                                         # picture * 4 + sway * 2 + page
-    a=EXT['GUND']+234*(v//4); c=columns.row(v&1,10)+11+(v>>1&1)
-    for n,x in(('GVPL',a&255),('GVPH',a>>8),('GVAL',c&255),('GVAH',c>>8)): P.setdefault(n,[]).append(x)
-cells=art.gun(); need=sum(4*(9+3*sum(v>0 for r in g for v in r)) for g in cells); assert {v for g in cells for r in g for v in r}<={0,*P['GCHR']}
-ext('GUNC',need); r=columns.row; n1=(0xfff0-0xf000-2309-2-1152-2-1)//3; syms.update(CLR0=0xf000,CLR1=0xf000+2309); ext('CLR2',3*(384-n1)+3); assert ex<=0xe800
+GX=columns.PAGE[0]+48*(18-GR)+24-GW//2; syms.update(GX=GX,GX1=GX+864,GW=GW,GN=GW*GR,GF=GW*GF+1)
+def guncode(v,p):
+    """what the start makes of picture v for page p: the code that draws it, where its second part begins (the upper halves that have to be put back), and
+    the code for the lower halves, row by row: each ends with its length"""
+    n=GW*GR; U,L=(gun.data()[v*2*n+k*n:][:n] for k in(0,1))
+    def put(V):
+        last=0; b=[]
+        for i,c in V: q=GX+864*p+i//GW*48+i%GW; b+=([0xa9,c] if c!=last else [])+[0x8d,q&255,q>>8]; last=c
+        return b
+    a=put([(i,U[i]) for i in range(n) if U[i] and not L[i]]); o=a+put([(i,U[i]) for i in range(n) if L[i]])+[0x60]; R=[]
+    for r in range(GF,GR): b=put([(i,L[i]) for i in range(r*GW,r*GW+GW) if L[i]]); R+=b+[0xa9,len(b)+5,0x4c,{GR-2:'gpen',GR-1:'glast'}.get(r,'gnext'),0]
+    return o,len(a),R
+GUNR=ex+sum(len(guncode(v>>1,v&1)[0]) for v in range(10)); need=rows=0
+for v in range(10):                                         # picture * 2 + page
+    o,x,R=guncode(v>>1,v&1)
+    for k,q in(('GC',ex+need),('GR',ex+need+x),('GS',GUNR+rows)): P.setdefault(k+'L',[]).append(q&255); P.setdefault(k+'H',[]).append(q>>8)
+    need+=len(o); rows+=len(R)
+syms.update(GUNR=GUNR,GUNE=GUNR+rows)
+print('gun: drawing %04x-%04x, changing %04x-%04x'%(ex,ex+need,GUNR,GUNR+rows)); ext('GUNC',need+rows); r=columns.row; n1=(0xfff0-0xf000-2309-2-1152-2-1)//3; syms.update(CLR0=0xf000,CLR1=0xf000+2309); ext('CLR2',3*(384-n1)+3); assert ex<=0xe800
 CG=[(0xf000,32,r(0,1),384,0),(0,46,r(0,11),384,0x60),(0,32,r(1,1),384,0),(0,46,r(1,11),n1,0x60),(syms['CLR2'],46,r(1,11)+n1,384-n1,0x60)]
 P.update(CGL=[c[0]&255 for c in CG],CGH=[c[0]>>8 for c in CG],CGC=[c[1] for c in CG],CGSL=[c[2]&255 for c in CG],CGSH=[c[2]>>8 for c in CG],CGEL=[c[2]+c[3]&255 for c in CG],CGEH=[c[2]+c[3]>>8 for c in CG],CGR=[c[4] for c in CG])
 print('pictures and gun up to %04x'%ex)
+P.update(TSL=[0]*len(NSL)*2,TSH=[0]*len(NSL)*2,SITL=[0]*52,SITH=[0]*52)
 for k,v in {**T,**P}.items(): syms['d_'+k]=v
 # ---- macros
 def m_getv():
@@ -387,6 +412,9 @@ bh2: lda HTPL,y
  lda #<T148
  sta hfl
  sta hfl+1
+ lda #$80                  ; no gun
+ sta gvx
+ sta gvx+1
  lda #>T148
  sta hfh
  sta hfh+1
@@ -410,11 +438,111 @@ def m_init():
     o+=' lda #$e8\n sta bank\n sta $fff0\n lda #<irqram\n sta $fffe\n lda #>irqram\n sta $ffff\n'
     for n in ART: o+=copy(f'I_{n}',EXT[n])
     o+=' lda #$e0\n sta bank\n sta $fff0\n'
-    for t in range(4):
-        at=0
-        for b in range(1,5): l=dark.count(b); o+=fill(EXT['WCT']+NWC*t+at,l,STY[t][b]); at+=l
     o+=' ldx #0\niq1: txa\n asl\n sta SL1,x\n'+''.join(f' asl\n sta SL{n},x\n' for n in range(2,8))+' txa\n lsr\n sta SR7,x\n'+''.join(f' lsr\n sta SR{n},x\n' for n in range(6,0,-1))+' inx\n bne iq1\n'
     return o+LUGEN
+RELOC=f""" lda #0                    ; the loops for the second page: those of the first one with other addresses
+ sta p1
+ sta p2
+ lda #>SET0
+ sta p1+1
+ lda #>SET1
+ sta p2+1
+rk0: ldy #0
+ lda (p1),y
+ sta (p2),y
+ tax
+ and #$0f                  ; how long is this instruction?
+ cmp #$0c
+ bcs rk3
+ cmp #8
+ beq rk1
+ cmp #$0a
+ beq rk1
+ cpx #$20
+ beq rk3
+ txa
+ and #$1f
+ cmp #$19
+ beq rk3
+ txa
+ beq rk1
+ cmp #$40
+ beq rk1
+ cmp #$60
+ beq rk1
+ iny
+ lda (p1),y
+ sta (p2),y
+rk1: tya
+ sec
+ adc p1
+ sta p1
+ sta p2
+ bcc rk2
+ inc p1+1
+ inc p2+1
+rk2: lda p1
+ cmp #<SET0E
+ lda p1+1
+ sbc #>SET0E
+ bcc rk0
+ bcs rk9
+rk3: iny
+ lda (p1),y
+ sta t0
+ iny
+ lda (p1),y
+ tax
+ and #$fc
+ cmp #$80
+ bne rk4
+ lda t0                    ; the screen
+ adc #<{48*18-1}
+ sta t0
+ txa
+ adc #>{48*18-1}
+ bne rk5
+rk4: txa
+ cmp #>SET0
+ bcc rk5
+ cmp #>SET0E+256
+ bcs rk5
+ adc #>SET1-SET0
+rk5: sta (p2),y
+ dey
+ lda t0
+ sta (p2),y
+ iny
+ bne rk1
+rk9:
+"""
+SLOPES=''' ldx #NTS-1                ; the tables for steep edges
+ts0: lda TSL,x
+ sta p1
+ lda TSH,x
+ sta p1+1
+ txa
+ lsr
+ tay
+ lda TSN,y
+ sta t0
+ lda #$4d
+ adc #0
+ sta t1
+ ldy #159
+ts1: tya
+ and #7
+ cmp t0
+ lda t1
+ bcc ts2
+ lda #$64
+ts2: sta (p1),y
+ dey
+ cpy #255
+ bne ts1
+ dex
+ bpl ts0
+'''
 SQUARES=""" lda #0                    ; quarter squares: SQ1[n] = n*n/4 , SQ2[n] = SQ1[n-255]
  sta SQ1L
  sta SQ1H
@@ -468,7 +596,7 @@ src=" .word nxt,10\n .byte $9e\n .byte 49,48,54,48,0\nnxt: .word 0\n .org 1060\n
 for k in T: src+=f' .align 256\n{k}: .data d_{k}\n'
 src+=' .align 256\n'
 for p in(0,1): src+=f' .align 256\nSPC{p}:'+''.join(f' .byte $a4,vm+{r},$b1,tp,$f0,3,$9d,<{columns.row(p,r+1)},>{columns.row(p,r+1)}\n' for r in range(18))+' .byte $60\n'
-src+='SPCH: .byte >SPC0,>SPC1\n'
+src+='SPCH: .byte >SPC0,>SPC1\n'+f'SPEH: .byte >STE0,>STE1\nSP10: .byte {columns.row(0,10)-1&255},{columns.row(1,10)-1&255},{columns.row(0,10)-1>>8},{columns.row(1,10)-1>>8}\n'
 src+=''.join(f'M_{k}: .byte '+','.join(map(str,sc(v)))+',0\n' for k,v in MSG.items())
 for k in P: syms['d_'+k]=P[k]
 tab=lambda n,l:n+'L: .byte '+','.join('<'+x for x in l)+'\n'+n+'H: .byte '+','.join('>'+x for x in l)+'\n'
@@ -582,18 +710,35 @@ for z,v in PUT.items(): syms['d_M'+z]=pack.pack(v)
 for n,d in IMG: syms['d_'+n]=pack.pack(d)
 EXTI.append('MX'); I=lambda L: ''.join(f'I_{n}: .data d_{n}\n' for n in L)
 # what comes last goes where the start code and its data have been, so this part is in between
-src+='IMAGE:\n'+m_boot()+m_init()+' jmp final\nHTPL: .byte $a2,0'+''.join(f',$a9,0,$9d,{k},0' for k in range(6))+',$60\nHELP:\n'+HELP+'final:\n'+copy('I_MW',SMALL['W'][0])+copy('I_MZ',SMALL['Z'][0])+SQUARES+' jmp gs\n'+I(['MW','MZ'])+'HEND:\n'+I([*ART,*EXTI])
+src+='IMAGE:\n'+m_boot()+m_init()+' jmp final\nHPAD:\nHTPL: .byte $a2,0'+''.join(f',$a9,0,$9d,{k},0' for k in range(6))+',$60\nHELP:\n'+HELP+'final:\n'+copy('I_MW',SMALL['W'][0])+copy('I_MZ',SMALL['Z'][0])+RELOC+SLOPES+SQUARES+open('start.s').read()+I(['MW','MZ'])+'HEND:\nPACKED:\n'
 def place(fill,rest):      # tables go into the gaps before code and tables that must begin with a page, the others to the mark TABLES
     i=iter(range(99)); tab=lambda L: ''.join(f'{k}: .data d_{k}\n' for k in L)
     def gap(m): n=next(i); return f'AG{n}:\n'+tab(fill.get(n,[]))+m[0]
     return re.sub(r'^ \.align 256\n',gap,src,flags=re.M).replace('TABLES:\n','TABLES:\n'+tab(rest))
-code,sy=assemble(place({},list(P)),0x401,dict(syms)); left=sorted(P,key=lambda k:-len(P[k])); fill={}
+TSA=[ZS-160*(i+1) for i in range(NTM)]+[0xfff0-160*(i+1) for i in range(2*len(NSL)-NTM)]      # the tables for steep edges: some below the program's data, some in the extra memory
+SET1=syms['SET1']=SMALL['X'][0]+len(PUT['X'])+255&~255                      # the loops for the second page
+syms['d_TSL'],syms['d_TSH']=[[v>>k&255 for v in TSA] for k in(0,8)]
+def assemble2(s):
+    for k in columns.SECOND: syms[k]=SET1
+    for _ in range(2):                                      # twice: the first time shows where they are
+        code,sy=assemble(s,0x401,dict(syms))
+        for k,v in columns.SECOND.items(): syms[k]=sy[v]-sy['SET0']+SET1
+        for n,k in(('L',0),('H',8)): syms['d_SIT'+n]=[sy[v]>>k&255 if v else 0 for v in SITES]
+    return code,{**sy,**{k:syms[k] for k in columns.SECOND}}
+def packed(s,room):                                        # the packed data: first into the room before the unpacking code, the rest to the end
+    L=sorted([*ART,*EXTI],key=lambda n:-len(syms['d_'+n])); A=[]
+    for n in L:
+        if len(syms['d_'+n])<=room: A.append(n); room-=len(syms['d_'+n])
+    return s.replace('HPAD:\n','HPAD:\n'+I(A)).replace('PACKED:\n',I([n for n in L if n not in A])) 
+code,sy=assemble2(packed(place({},list(P)),0)); left=sorted(P,key=lambda k:-len(P[k])); fill={}
 for n in range(99):
     if f'AG{n}' not in sy: break
     room=-sy[f'AG{n}']&255
     for k in left[:]:
         if len(P[k])<=room: fill.setdefault(n,[]).append(k); left.remove(k); room-=len(P[k])
-code,sy=assemble(place(fill,left),0x401,syms); end=0x401+len(code)
-assert sy['start']==1060,sy['start']; assert len({sy[k]>>8 for k in('iv','i318','i10','i148','irow','iface')})==1; print('program up to %04x, load image up to %04x'%(sy['IMAGE'],end)); assert sy['IMAGE']+348<=ZS and sy['HELP']>=WORK and sy['HEND']<=WEND and len(columns.LOOPS)==sy['NLOOP'] and all(code[sy[l+'r']+1-0x401]>128 for l in columns.LOOPS) and end<=0x8000,(hex(sy['IMAGE']),hex(end))
+full=place(fill,left); code,sy=assemble2(packed(full,0)); full=packed(full,WORK-sy['HELP']-40); code,sy=assemble2(full); n=WORK-sy['HELP']                       # the unpacking code has to be in the work ram already
+if n>0: full=full.replace('HPAD:\n','HPAD:'+''.join(' .byte '+','.join(['0']*min(99,n-i))+'\n' for i in range(0,n,99)))
+code,sy=assemble2(full); end=0x401+len(code)
+assert sy['start']==1060,sy['start']; assert len({sy[k]>>8 for k in('iv','i318','i10','i148','irow','iface','igun')})==1; print('program up to %04x of %04x, second loops %04x-%04x of %04x, load image up to %04x'%(sy['IMAGE'],ZS-160*NTM-356,SET1,SET1+sy['SET0E']-sy['SET0'],min(TSA[NTM:]+[0xfff0]),end)); assert sy['IMAGE']+356<=ZS-160*NTM and sy['HELP']>=WORK and sy['HEND']<=WEND and len(columns.LOOPS)==sy['NLOOP'] and all(code[sy[l+'r']+1-0x401]>128 for l in columns.LOOPS if l not in columns.SECOND and l not in columns.FAR) and all(sy[l]&255 for l in columns.FAR) and sy['SET0']&255==0 and SET1+sy['SET0E']-sy['SET0']<=min(TSA[NTM:]+[0xfff0]) and end<=0x8000,(hex(sy['IMAGE']),hex(end))
 open(OUT+'.prg','wb').write(b'\x01\x04'+code)
 open(OUT+'.lbl','w').write(''.join(f'al {v:06x} .{k}\n' for k,v in sorted(sy.items()) if isinstance(v,int)))
