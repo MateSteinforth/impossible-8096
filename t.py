@@ -34,12 +34,11 @@ class Pet:
     def __getitem__(s,k): return s.rd(k)[0]
     def clock(s):      # frame time by the running tick counter
         return s['tick']
-    def shot(s,fn,addr=0x8000):
-        d=s.rd(addr,2000); o=bytearray()
-        for r in range(25):
-            for y in range(8):
-                for c in d[r*80:r*80+80]: o+=GL[c][y*8:y*8+8]
-        p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','gray','-s','640x200','-i','-','-vf','scale=640:400:flags=neighbor',fn],stdin=subprocess.PIPE); p.communicate(bytes(o))
+    def view(s):       # the picture finished last, 21 rows of 48 characters. until it is shown it is on the page being drawn on
+        a=0x8000+48*21*(s['page']^(s['flip']!=1)); d=s.rd(a,48*21); return [d[i:i+48] for i in range(0,len(d),48)]
+    def shot(s,fn):
+        from sim import from_rows; from_rows(s.view(),fn)
     def close(s):
         try: os.killpg(s.p.pid,9)
         except OSError: pass
+if os.environ.get('SIM'): from sim import Sim as Pet

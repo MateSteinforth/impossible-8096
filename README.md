@@ -1,9 +1,11 @@
 # DOOM for the Commodore PET 8096
 
 A Doom-style 3D shooter for the Commodore PET / CBM 8096: a 1 MHz 6502, no graphics chip, no bitmap, no custom font.
-Everything on screen is made of the letters in the character ROM, on the normal 80x25 text screen.
+Everything on screen is made of the letters in the character ROM. The view is 48x18 characters, and it runs at up to
+25 pictures a second.
 
-**[▶ Watch the video on YouTube](https://youtu.be/mahm3BY9gA4)** (the whole level in under three minutes, with sound)
+**[▶ Watch the video on YouTube](https://youtu.be/mahm3BY9gA4)** (the whole level in under three minutes, with sound. It shows
+the first version: 80 columns, but only 6 pictures a second)
 
 [![Six scenes from the game](docs/doom.png)](https://youtu.be/mahm3BY9gA4)
 
@@ -23,23 +25,48 @@ xpet -model 8096 -autostartprgmode 1 -autostart doom.prg
 | Walk | W / S | 8 / 2 |
 | Turn | A / D | 4 / 6 |
 | Sidestep | Q / E | |
-| Fire | Space | 0 |
+| Fire, open doors, press the exit switch | Space | 0 |
 | Open doors, press the exit switch | Return | |
 
-Find the key, open the locked door, get past the big one and press the switch. There is one secret.
+Doors, monsters and items carry their names (DOOR, KEY DOOR, EXIT, GUARD, IMP, BOSS, MED, SHELL, ARMOR, KEY), or just the first
+letter when they are far away. Find the key, open the locked door, get past the big one and press the switch. There is one secret.
 
 It has only been tested in VICE, not on a real 8096.
+
+### Joysticks
+
+Atari-style sticks on the user port work in both common wirings, the ones
+[Stupid PET Tricks](https://www.bit-zeal.com/) describes. The game finds out by itself which one it is: start with the fire button.
+
+| Wiring | VICE | |
+| --- | --- | --- |
+| One stick (as for Space Invaders) | `-userportdevice 25 -extrajoydev1 1` | up/down walk, left/right turn |
+| Two sticks | `-userportdevice 4 -extrajoydev1 1 -extrajoydev2 2` | the stick that starts the game walks and turns, the other one sidesteps |
+
+The numbers after `-extrajoydev` say what moves the stick: 1 is the number pad of your keyboard, 2 and 3 are the key sets from the
+settings of VICE, 4 and up are real joysticks.
 
 ## How it works
 
 - **Portal renderer.** The level is 29 convex sectors with their own floor and ceiling heights, joined by 33 portals.
   Sectors are drawn front to back, each clipped to the window it is seen through, so walls at any angle, stairs, ledges
   and windows all work.
-- **Perspective.** Table-based 8x8 multiplication does the rotation and projection. Wall edges are placed to an eighth
-  of a character with the thin line characters in the ROM.
+- **Perspective without arithmetic.** Across a flat wall, 1/distance is `(cos a + x sin a) / d`. A table holds the
+  logarithm of the upper part for 191 angles and 48 columns, so a column costs one lookup, and a second one turns the
+  logarithm into the place of the edge, to an eighth of a character. All corners of the level are kept turned by each of
+  64 angles; only the player's own position is turned while playing. The tables fill most of the 64K that make a PET an 8096.
 - **Light.** Walls get darker with distance, in four steps of ROM characters.
 - **Sprites.** Monsters, items and fireballs are scaled and clipped against the walls in front of them.
-- **Speed.** About 6 frames a second on average, 10 in simple views and 2 to 3 in the busiest moments.
+- **Racing the beam.** The video chip is set to a window of 48x21 characters, so that two pages fit into the 2K of screen
+  memory. The picture takes 144 of the 392 lines of a video frame. Once the beam has passed line 92, the next picture
+  can be started on the page that is still being shown: clearing it is faster than the beam and never overtakes it. A new
+  page counts if it is ready before the frame begins, not before the interrupt 112 lines earlier.
+- **Generated code.** Clearing the view and drawing the gun are long rows of `STA`, written into the extra memory at the start.
+- **Less detail when it gets late.** If pictures are late again and again, walls are drawn in every other column and copied to the
+  next one, for 16 pictures at a time. Never while the player stands still.
+- **Speed.** About 24 pictures a second on average over the whole level. 94% take two video frames (25 a second, the upper limit),
+  nearly all others three (16.7). About a third of the pictures have the coarser walls; without them 90% would be in time. Tables
+  and code take about six seconds to set up after loading.
 
 ## Build it
 
@@ -48,16 +75,22 @@ python3 build.py             # writes doom.prg and doom.lbl
 python3 bot.py               # plays the level from start to exit with key presses only
 python3 fuzz.py 1            # random keys; checks that nothing leaves the level (the number is the seed)
 python3 record.py out.mp4    # records a playthrough by bot.py (needs ffmpeg)
+python3 inputs.py            # every key and both kinds of joysticks, in the simulator
+python3 bench.py             # where the cycles go, over a whole playthrough in the simulator
+SIM=1 python3 bot.py         # bot.py and fuzz.py also run in the simulator, much faster than in VICE
 ```
 
 | File | What |
 | --- | --- |
 | `engine.s` | 3D renderer |
+| `columns.py` | generates the loops that draw the wall columns |
 | `game.s` | main loop, title, movement, collisions |
 | `things.s` | sprites, monsters, weapon, doors, status bar, sound |
 | `level.py`, `art.py` | the map and the graphics |
 | `build.py`, `asm6502.py` | tables, macros and the small assembler |
 | `t.py`, `prof.py` | test driver for VICE and a profiler |
+| `sim.c`, `sim.py` | cycle-exact simulator of the parts of an 8096 the game uses; also finds pictures torn by the beam (needs a C compiler) |
+| `bench.py`, `poses.py` | cycles per phase, per routine and for a fixed set of views |
 
 No Python packages are needed. The scripts expect VICE in `/Applications`; adjust the path in `t.py` if yours is
 somewhere else.

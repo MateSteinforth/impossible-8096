@@ -3,7 +3,7 @@ import sys,math,collections
 from t import *; import level
 SHOTS=sys.argv[1] if len(sys.argv)>1 else None; GOD='god' in sys.argv
 vs,W=level.build(); S=level.S; N={s['n']:i for i,s in enumerate(S)}
-HZ=1e6/20032      # the 8096 in VICE draws 50 pictures a second
+HZ=1e6/19992      # 50 video frames a second
 P=Pet(label='title'); P.brk('main'); P.wr('inj',64); P.go(); P.wr('inj',0)
 def mid(w): a,b=vs[w['a']],vs[w['b']]; return ((a[0]+b[0])/2,(a[1]+b[1])/2)
 def path(a,b,key):

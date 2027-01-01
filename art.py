@@ -102,9 +102,9 @@ FACE=[   # 16 x 6 dots: healthy, hurt, badly hurt, dead, grin
  "                |  ############  | ##.#.##.#.####| ###.####.#####| ####......####|  ############  ",
  "  ############  | ##############| ##  ####  ####| ##############| ##..........##|  ####....####  "]
 def faces(): return [quads(f.split('|')) for f in FACE]
-def logo():
-    """four slanted block letters, 80 x 11 cells drawn at 160 x 22 dots"""
-    W,H=160,22; g=[[' ']*W for _ in range(H)]
+def logo(W=160,H=22):
+    """four slanted block letters, drawn at W x H dots, two by two to a cell"""
+    g=[[' ']*W for _ in range(H)]
     def inside(L,x,y):       # one letter, x 0..34, y 0..21
         if L=='D': return 0<=x<33-max(0,(5-y))*1.6-max(0,(y-14))*1.9 and not(9<=x<23 and 5<=y<15) 
         if L=='O': return max(0,5-y)*1.6+max(0,y-14)*1.4<=x<34-max(0,5-y)*1.6-max(0,y-14)*1.4 and not(10<=x<24 and 5<=y<15)
@@ -112,11 +112,12 @@ def logo():
             d=abs(x-17); return (d>8.5 or (y<d*1.0*-1+17 and y>8-d*.9) ) and d<=17.5 and not(d>8.5 and y>21-(17.5-d)*1.0 and 0)
     for i,(L,ox) in enumerate((('D',6),('O',43),('O',81),('M',119))):
         for y in range(H):
-            for x in range(36):
-                if inside(L,x,y): g[y][ox+x]='#'
+            for x in range(W):
+                u=(x+.5)*160/W-.5-ox; v=(y+.5)*22/H-.5
+                if 0<=u<=35 and inside(L,u,v): g[y][x]='#'
     for y in range(H):            # a crack of darkness through the metal
         for x in range(W):
-            if (y==12+round(1.2*math.sin(x*.35))) : g[y][x]=' '
+            if y==round((12.5+1.2*math.sin(x*160/W*.35))*H/22-.5): g[y][x]=' '
     return quads([''.join(r) for r in g])
 if __name__=='__main__':
     import subprocess,sys

@@ -1,234 +1,209 @@
 ; ================= sprites
-; called when a sector is about to be drawn: remember its window, so that its things can be clipped to it later
+; called before the walls of a sector are drawn: what is visible of its things, with the open part of their columns
 snap: ldx sec
- lda SCNT,x
- beq sn9
- ldy nsn
- cpy #NSNAP
- bcs sn9
- txa
- sta SNS,y
- lda wx1
- sta SNA,y
- lda wx2
- sta SNB,y
- lda SNTL,y
- sta sT
- lda SNTH,y
- sta sT+1
- lda SNBL,y
- sta sB
- lda SNBH,y
- sta sB+1
- inc nsn
- ldy wx1
-sn1: lda tops,y
- sta (sT),y
- lda bots,y
- sta (sB),y
- iny
- cpy wx2
- bne sn1
-sn9: rts
-; after the walls: from the last sector drawn to the first, things from far to near
-sprites: lda #255
- sta tgt
-sp0: ldy nsn
- beq sn9
- dey
- sty nsn
- lda SNS,y
- sta sec
- lda SNA,y
- sta wx1
- lda SNB,y
- sta wx2
- lda SNTL,y
- sta sT
- lda SNTH,y
- sta sT+1
- lda SNBL,y
- sta sB
- lda SNBH,y
- sta sB+1
- lda #0
- sta nlist
- ldx #NT-1
-sp1: lda ttyp,x
- beq sp2
- lda tsec,x
- cmp sec
- bne sp2
- lda txh,x                 ; rough distance is enough for the order
- sec
- sbc pxh
- bcs sp3
- eor #$ff
- adc #1
-sp3: sta t0
- lda tyh,x
- sec
- sbc pyh
- bcs sp4
- eor #$ff
- adc #1
-sp4: lsr
- lsr t0
+ lda SHEAD,x
+ bmi sn9
+ tay
+ lda wx1                   ; the window, moved like scx
  clc
- adc t0
- ldy nlist
- cpy #10
- bcs sp2
- adc #1
- sta LKEY,y
- txa
- sta LIDX,y
- inc nlist
-sp2: dex
- bpl sp1
-sp5: ldy nlist
- beq sp0
- lda #0
- ldx #255
- dey
-sp6: cmp LKEY,y
- bcs sp7
- lda LKEY,y
- pha
- tya
- tax
- pla
-sp7: dey
- bpl sp6
- cpx #255
- beq sp0
- lda #0
- sta LKEY,x
- lda LIDX,x
- sta thing
- jsr drawthing
- jmp sp5
-dt9: rts
-drawthing: ldx thing
- jsr todelta
- jsr xform
- lda fh
- bmi dt9
- bne dt1
- lda fl
- cmp #96
- bcc dt9
-dt1: ldy #0
- sty dbl
- lda rl
- sta er
- lda rh
- sta er+1
- lda fl
- sta er+2
- lda fh
- sta er+3
- lda rh                    ; |r| > f ? then work with half of it
- bpl dt2
- lda #0
- sec
- sbc rl
- sta rl
- lda #0
- sbc rh
- sta rh
-dt2: lda fl
- cmp rl
- lda fh
- sbc rh
- bcs dt3
- lsr rh
- ror rl
- lda fl
- cmp rl
- lda fh
- sbc rh
- bcc dt9
- inc dbl
- lda er+1
- cmp #$80
- ror er+1
- ror er
-dt3: ldx #0
- jsr proj
- lda col
- ldy dbl
- beq dt4
- sec
- sbc #40
- asl
- clc
- adc #40
-dt4: clc
  adc #110
- sta scx
- lda scl
- sta yl+4
- lda sch
- sta yh+4
+ sta sx1
+ lda wx2
+ adc #110
+ sta sx2
+ tya
+ ldy ne
+ sty grp
+sn1: tax
+ stx thing
+ jsr prep
+ ldx thing
+ lda TNEXT,x
+ bpl sn1
+sn9: rts
+; one thing: place and size on the screen, sorted into the list of its sector from near to far
+prep: ldy #0
+ lda txl,x                 ; way from the player, in 1/256 units
+ sec
+ sbc pxl
+ sta dxl
+ lda txh,x
+ sbc pxh
+ bcs pa1
+ eor #$ff
+ sta dxh
+ lda dxl
+ eor #$ff
+ sta dxl
+ lda dxh
+ ldy #$80
+pa1: sta dxh
+ sty sdx
+ ldy #0
+ lda tyl,x
+ sec
+ sbc pyl
+ sta dyl
+ lda tyh,x
+ sbc pyh
+ bcs pa2
+ eor #$ff
+ sta dyh
+ lda dyl
+ eor #$ff
+ sta dyl
+ lda dyh
+ ldy #$80
+pa2: sta dyh
+ sty sdy
+ lda sdx                   ; behind us for sure?
+ eor scos
+ bpl pa3
+ tya
+ eor ssin
+ bmi sn9
+pa3: lda dyh
+ ora dxh                   ; both shifted by the same amount to 7 bits
+ beq sn9                   ; closer than a unit
+ tay
+ ldx NSX,y
+ lda PJ,x
+ sta pj+1
+ inx
+ stx nn
+pj: jmp PV
+@pv
+pvx: ldx dx8                ; which way is it, and how far? the logarithms of both parts give the angle to the nearer axis
+ ldy dy8
+ lda LGT,x
+ sec
+ sbc LGT,y
+ bcs pt1
+ eor #$ff                  ; further along y
+ adc #1
+ ldx dy8
+ tay
+ lda #1
+ bit sdy
+ bpl pt0
+ lda #3
+pt0: sta t1
+ lda sdx
+ eor sdy
+ bpl pt3
+ bmi pt2
+pt1: tay
  lda #0
- sta dsl
- sta dsh
- sta dsm
- sta ss
-; what does it look like now?
+ bit sdx
+ bpl pt1a
+ lda #2
+pt1a: sta t1
+ lda sdx
+ eor sdy
+ bmi pt3
+pt2: lda ATN,y              ; minus the direction of view: 1024 steps in a circle
+ clc
+ adc anl
+ sta t0
+ lda t1
+ adc anh
+ jmp pt4
+pt3: lda anl
+ sec
+ sbc ATN,y
+ sta t0
+ lda t1
+ adc #$ff
+ clc
+ adc anh
+pt4: and #3
+ beq pt5
+ cmp #3
+ bne prx
+ lda LM-64,x                ; left. logarithm of 1 / distance
+ sec
+ sbc SQS,y
+ sta tfl
+ lda #0
+ sec
+ sbc t0
+ beq prx
+ cmp #NANG
+ bcs prx
+ tay
+ lda #134                  ; 24 + 110
+ sec
+ sbc TANC,y
+ jmp pt6
+prx: rts
+pt5: lda LM-64,x            ; right
+ sec
+ sbc SQS,y
+ sta tfl
+ ldy t0
+ cpy #NANG
+ bcs prx
+ lda TANC,y
+ clc
+ adc #134
+pt6: sta scx
+ ldx nn                    ; along the direction of view it is not as far
+ lda tfl
+ clc
+ adc LCS,y
+ adc EOL,x
+ sta tfl
+ lda EOH,x
+ adc #0
+ sta tfh
+ beq pt7
+ cmp #2
+ bcs prx
+ ldy tfl
+ cpy #233                  ; closer than 1.5 units
+ bcs prx
+pt7: clc
+ adc #>EXPR-EXPU
+ sta tfx
  ldx thing
  ldy ttyp,x
- lda TFRM,y
- cpy #4
- bcs dt5
- ldy tst,x
- cpy #2
- bcs dt6
- lda tst,x                 ; standing or walking
- beq dt7
- lda tick
- and #16
- beq dt7
- ldy ttyp,x
- lda TFRM,y
- clc
- adc #1
- bne dt5
-dt7: ldy ttyp,x
- lda TFRM,y
- jmp dt5
-dt6: lda STFR,y
- cpy #3                    ; the soldier's fourth picture is his muzzle flash
- bne dt6a
- ldy ttyp,x
- cpy #2
- bne dt8
- lda #4
- bne dt8
-dt6a:
- cpy #2                    ; muzzle flash of the soldier
- bne dt8
- ldy ttyp,x
- cpy #2
- bne dt8
- ldy ttm,x
- cpy #8
- bcs dt8
- lda #3
-dt8: ldy ttyp,x
- clc
- adc TFRM,y
-dt5: tay
- lda FRML,y
- sta frb
- lda FRMH,y
- sta frb+1
- ldy ttyp,x
- lda TWK,y
- sta twk
  lda THT,y
  sta tht
+ lda TWK,y                 ; width
+ tay
+ lda LHL,y
+ clc
+ adc tfl
+ sta q0
+ lda LHUH,y
+ adc tfx
+ sta q0+1
+ ldy #0
+ lda (q0),y
+ bne dtc
+ lda #1
+dtc: sta wid
+ lsr
+ sta t0
+ lda scx
+ sec
+ sbc t0
+ sta lx
+ clc
+ adc wid
+ sta rx
+ cmp sx2                   ; the columns inside the window
+ bcc dtf
+ lda sx2
+dtf: sta xe
+ lda lx
+ cmp sx1
+ bcs dtg
+ lda sx1
+dtg: sta xs
+ cmp xe
+ bcs prx
+ ldx thing                 ; top and bottom
  ldy tsec,x
  lda SF,y
  ldy ttyp,x
@@ -236,152 +211,348 @@ dt5: tay
  bcc dta
  lda tz,x
 dta: sta tzz
- ldx #1
- jsr edge
+@trow 1
+ cmp #129
+ bcc prx
+ sta bot
  lda tzz
  clc
  adc tht
  bcc dtb
  lda #255
-dtb: ldx #0
- jsr edge
- lda yl
- asl
- lda yh
- adc #0
+dtb:
+@trow 2
+ cmp #146
+ bcs prx
  sta top
- lda yl+1
- asl
- lda yh+1
- adc #0
- sta bot
+ lda bot
  sec
  sbc top
- beq dtx
- bcc dtx
+ beq prx
+ bcc prx
  sta nrow
- lda twk
- sta hm
- ldy yl+4
- lda yh+4
- jsr hmul
- asl t1
- rol t2
- lda t2
- bne dtc
- lda #1
-dtc: cmp #134
- bcc dtd
- lda #133
-dtd: sta wid
- lsr
- sta t0
- lda scx
- sec
- sbc t0
- bcc dtx
- cmp #190
- bcs dtx
- sta lx
- clc
- adc wid
- bcc dte
- lda #255
-dte: sta rx
- lda wx1
- clc
- adc #110
- cmp lx
- bcs dtf
+ ldy ne
+ cpy #NENT
+ bcs prx
+ lda nrow
+ sta ENR,y
+ lda top
+ sta ETOP,y
+ lda bot
+ sta EBOT,y
+ lda wid
+ sta EWID,y
  lda lx
-dtf: sta xs
- lda wx2
- clc
- adc #110
- cmp rx
- bcc dtg
- lda rx
-dtg: sta xe
+ sta ELX,y
+ lda thing
+ sta ETH,y
  lda xs
- cmp xe
- bcc dth
-dtx: rts
-dth: sec                   ; texture column at xs
- sbc lx
- sta t4
+ sec
+ sbc #110
+ sta EXS,y
+ tax
+ lda xe
+ sec
+ sbc #110
+ sta EXE,y
+ sta xe
+ lda tfh
+ lsr
+ lda tfl
+ ror
+ sta EKEY,y
+ sta t0
+ lda #255                  ; 255: all of it is visible. always so in the sector we are in
+ sta ECL,y
+ lda sec
+ cmp psec
+ beq pcz
+ lda top                   ; first and last row as in tops and bots
+ bmi pc1
+ lda #128
+pc1: asl
+ asl
+ asl
+ adc #8
+ sta r0
+ lda bot
+ cmp #146
+ bcc pc2
+ lda #146
+pc2: asl
+ asl
+ asl
+ clc
+ adc #8
+ sta r1
+pcu: txa
+ and cmask
+ tax
+ lda r0
+ cmp tops,x
+ bcc pcc
+ lda bots,x                ; the edges of all openings on the way are straight lines: if both ends are free, so is the rest
+ cmp r1
+ bcc pcc
+ ldx xe
+ dex
+ txa
+ and cmask
+ tax
+ lda r0
+ cmp tops,x
+ bcc pcc
+ lda bots,x
+ cmp r1
+ bcs pcz
+pcc: ldx EXS,y              ; something is in front: keep the open part of its columns
+ lda ncl                   ; is there room for them?
+ sta ECL,y
+ clc
+ adc #48
+ bcs pry
+ lda lod
+ beq pck
+ txa                       ; low detail: the odd columns are like the even ones
+ pha
+ and #$fe
+ tax
+pcm: lda tops,x
+ sta tops+1,x
+ lda bots,x
+ sta bots+1,x
+ inx
+ inx
+ cpx xe
+ bcc pcm
+ pla
+ tax
+pck: ldy ncl
+pcl: lda tops,x
+ sta CLT,y
+ lda bots,x
+ sta CLB,y
+ iny
+ inx
+ cpx xe
+ bne pcl
+ sty ncl
+pcz: ldx ne
+in_0: cpx grp
+ beq in_2
+ ldy ORD-1,x
+ lda EKEY,y
+ cmp t0
+ bcs in_2
+ tya
+ sta ORD,x
+ dex
+ jmp in_0
+in_2: lda ne
+ sta ORD,x
+ inc ne
+pry: rts
+; after the walls: from the last sector to the first, far to near
+sprites: lda #255
+ sta tgt
+sp0: ldy ne
+ beq pry
+ dey
+ sty ne
+ ldx ORD,y
+ jsr drawent
+ jmp sp0
+drawent: ldy ETH,x
+ sty thing
+ lda ENR,x
+ sta nrow
+ lda ETOP,x
+ sta top
+ lda EBOT,x
+ sta bot
+ lda EWID,x
+ sta wid
+ lda ELX,x
+ sta lx
+ lda EXS,x
+ sta xs
+ lda EXE,x
+ sta xe
+ lda ECL,x
+ sta cp
+; what does it look like now?
+ ldx thing
+ ldy ttyp,x
+ lda TFRM,y
+ cpy #4
+ bcs dt5
+ lda T8,y                  ; monsters: by what they are doing
+ ora tst,x
+ tay
+ lda FRT,y
+ bpl dt5
+ and #$7f
+ cpy #18
+ beq dt6
+ sta t0                    ; walking
+ lda tick
+ and #16
+ cmp #16
+ lda t0
+ adc #0
+ bpl dt5
+dt6: ldy ttm,x               ; muzzle flash of the soldier
+ cpy #8
+ bcs dt5
+ adc #1
+dt5: tay
+ lda FTOP,y
+ sta ftop
+ lda FRML,y
+ sta frb
+ lda FRMH,y
+ sta frb+1
+; which texture column is first?
  ldx wid
+ lda USH,x                 ; start in the middle of the first one
+ sta ush
+ lsr
+ sta uh
  lda USL,x
  sta usl
- lda USH,x
- sta ush
- ldy usl
- lda t4
- jsr umul
- sta uh
- lda mlo
- sta ul
- ldy ush
- lda t4
- jsr umul
- lda mlo
- clc
- adc uh
- sta uh
- lda ush
- lsr
- sta t5
- lda usl
  ror
+ sta ul
+ lda xs
+ clc
+ adc #110
+ sec
+ sbc lx
+ beq dth                   ; plus those that are hidden on the left
+ sta p1
+ sta p3
+ eor #$ff
+ sta p2
+ sta p4
+ ldy usl
+ sec
+ lda (p1),y
+ sbc (p2),y
+ tax
+ lda (p3),y
+ sbc (p4),y
+ sta t4
+ txa
  clc
  adc ul
  sta ul
- lda t5
+ lda t4
+ adc uh
+ sta uh
+ ldy ush
+ beq dth
+ sec
+ lda (p1),y
+ sbc (p2),y
+ clc
  adc uh
  sta uh
 ; which texture row belongs to which screen row
+dth: ldy uh                 ; its address, and the way to the next one: 14 bytes for each column of the picture
+ lda M14L,y
+ clc
+ adc frb
+ sta tp
+ lda M14H,y
+ adc frb+1
+ sta tp+1
+ ldy ush
+ lda M14L,y
+ sta stp0
+ clc
+ adc #13
+ sta stp1
+ ldx nrow
+ cpx #19
+ bcs dtho
+ lda top
+ bpl dtho
+ sta r0                    ; whole and not too big: from a table
+ lda bot
+ cmp #146
+ bcc dtht
+ lda #146
+dtht: sta r1
+ ldy VMO,x
+ ldx r0
+ lda ftop                  ; without the empty rows above
+ beq dthu
+dthv: cmp VMT,y
+ beq dthw
+ bcc dthw
+ iny
+ inx
+ cpx r1
+ bne dthv
+dthx: rts
+dthw: stx r0
+dthu: lda VMT,y
+ sta vm-128,x
+ iny
+ inx
+ cpx r1
+ bne dthu
+ jmp dtrw
+dtho:
+ lda VSL,x
+ sta vsl
+ lda VSH,x
+ sta vsh
+ lsr
+ sta t1
+ lda vsl
+ ror
+ sta t0
  lda top
  cmp #128
  bcs dti
- lda #128
-dti: sta r0
+ lda #128                  ; the rows above the picture
  sec
  sbc top
+ sta p1
+ sta p3
+ eor #$ff
+ sta p2
+ sta p4
+ ldy vsl
+ sec
+ lda (p1),y
+ sbc (p2),y
+ tax
+ lda (p3),y
+ sbc (p4),y
  sta t4
- lda bot
- cmp #150
- bcc dtj
- lda #150
-dtj: sta r1
- lda r0
- cmp r1
- bcs dtx
- ldx nrow
- lda VSL,x
- sta vsl
- ldy t4
- jsr umul
- sta t1
- lda mlo
- sta t0
- lda VSH,x
- sta vsh
- ldy t4
- jsr umul
- lda mlo
- clc
- adc t1
- sta t1
- lda vsh
- lsr
- sta t5
- lda vsl
- ror
+ txa
  clc
  adc t0
  sta t0
- lda t5
+ lda t4
  adc t1
  sta t1
+ ldy vsh
+ beq dt0
+ sec
+ lda (p1),y
+ sbc (p2),y
+ clc
+ adc t1
+ sta t1
+dt0: lda #128
+dti: sta r0
+ lda bot
+ cmp #146
+ bcc dtj
+ lda #146
+dtj: sta r1
  ldx r0
 dtk: lda t1
  cmp #14
@@ -398,80 +569,113 @@ dtl: sta vm-128,x
  inx
  cpx r1
  bne dtk
+ ldx r0
+ lda ftop
+ beq dtrw
+dtky: cmp vm-128,x
+ beq dtkz
+ bcc dtkz
+ inx
+ cpx r1
+ bne dtky
+ rts
+dtkz: stx r0
+dtrw: lda r0                    ; rows times 8 from here on, like tops and bots
+ asl
+ asl
+ asl
+ adc #8
+ sta r0
+ lda r1
+ asl
+ asl
+ asl
+ adc #8
+ sta r1
 ; columns
- ldy thing
  lda #0
  sta seen
- lda xe
- sec
- sbc #110
- sta xe
- lda xs
- sec
- sbc #110
- tax
-dc0: txa
- tay
- lda (sT),y
+ sta any
+ ldy cp
+ iny
+ beq dcu
+ sta lt1
+ ldx xs
+@pics
+dc0: ldy cp
+ inc cp
+ lda CLT,y
  cmp r0
  bcs dc1
  lda r0
 dc1: sta t0
- lda (sB),y
+ lda CLB,y
  cmp r1
  bcc dc2
  lda r1
-dc2: sta t1
- lda t0
- cmp t1
- bcs dc8
- ldy uh
- cpy #20
- bcs dc8
- lda M14L,y
- clc
- adc frb
- sta tp
- lda M14H,y
- adc frb+1
- sta tp+1
- cpx #37
- bcc dc3
- cpx #44
- bcs dc3
- inc seen
-dc3: ldy t0
- lda SPO-128,y
- sta dcj+1
- ldy t1
- lda SPO-128,y
+dc2: cmp t0
+ bcc dc8
+ beq dc8
+ cmp lt1                   ; the chain of rows ends below the last one
+ beq dc4
  tay
- sta dcr+1
- lda #$60
- sta SPC,y
- lda seen
- ora #$80                  ; seen at all
- sta seen
-dcj: jsr SPC
+ lda lt1
+ sty lt1
+ beq dc3
+ tay
+ lda SPO,y
+ tay
  lda #$a4
-dcr: sta SPC
-dc8: lda ul
+dcr: sta SPC0,y
+dc3: ldy lt1
+ lda SPO,y
+ tay
+ lda #$60
+dcs: sta SPC0,y
+dc4: ldy t0
+ lda SPO,y
+ sta dcj+1
+ cpx #22
+ bcc dc5
+ cpx #26
+ bcs dc5
+ inc seen
+dc5: inc any
+dcj: jsr SPC0
+dc8: inx
+ cpx xe
+ beq dcaz
+ lda ul
  clc
  adc usl
  sta ul
- lda uh
- adc ush
- sta uh
- inx
- cpx xe
+ lda tp
+ bcs dcay
+ adc stp0
+ sta tp
+ bcc dc0
+ inc tp+1
  bne dc0
- lda seen
+dcay: adc stp1
+ sta tp
+ bcc dc0
+ inc tp+1
+ bne dc0
+dcaz: lda #CTL
+ sta $fff0
+ ldy lt1
+ beq dc9
+ lda SPO,y
+ tay
+ lda #$a4
+dcq: sta SPC0,y
+dc9: lda any
  beq dcz
+dcv: jsr thlabel
  ldy thing
  lda frame
  sta tvis,y
- lda seen                  ; and close to the middle?
- and #$7f
+ lda seen                  ; close to the middle?
  beq dcz
  ldx ttyp,y
  lda SHOT,x
@@ -481,6 +685,147 @@ dc8: lda ul
  bcs dcz
  sty tgt
 dcz: rts
+; all of it is visible: the same rows in every column
+dcu:
+@pics
+ ldy r0
+ lda SPO,y
+ sta dck+1
+ ldy r1
+ lda SPO,y
+ tay
+ lda #$60
+dct: sta SPC0,y
+ ldx xe                    ; close to the middle?
+ cpx #23
+ bcc dcw
+ ldx xs
+ cpx #26
+ bcs dcw
+ inc seen
+dcw: ldx xs
+dck: jsr SPC0
+ inx
+ cpx xe
+ beq dcbz
+ lda ul
+ clc
+ adc usl
+ sta ul
+ lda tp
+ bcs dcby
+ adc stp0
+ sta tp
+ bcc dck
+ inc tp+1
+ bne dck
+dcby: adc stp1
+ sta tp
+ bcc dck
+ inc tp+1
+ bne dck
+dcbz: lda #CTL
+ sta $fff0
+ ldy r1
+ lda SPO,y
+ tay
+ lda #$a4
+dcy: sta SPC0,y
+ jmp dcv
+; ----------------- the name of a thing above its head
+thlabel: ldx thing
+ ldy ttyp,x
+ lda TLAB,y
+ beq lb9
+ sta t0
+ cpy #4
+ bcs lb1
+ lda tst,x                 ; not for the dead
+ cmp #4
+ bcs lb9
+ ldy top
+ dey
+ bmi lb2
+ ldy #128
+ bne lb2
+lb1: lda nrow               ; things to pick up fill the lowest quarter of their picture
+ lsr
+ lsr
+ eor #$ff
+ clc
+ adc bot
+ tay
+ dey
+lb2: cpy #128
+ bcc lb9
+ cpy #146
+ bcs lb9
+ tya
+ asl
+ asl
+ asl
+ adc #8                    ; (the carry is clear: rows end at 145)
+ sta t4
+ ldy t0
+; label Y in the middle of columns xs .. xe-1 on row t4 (times 8). cp: 255, or where the clipping of these columns ends
+label: lda quiet
+ bne lb9
+ lda xe
+ sec
+ sbc xs
+ cmp #2
+ bcc lb9
+ sta t1
+ lda LLEN,y
+ cmp t1
+ bcc lb3
+ beq lb3
+ lda #1
+lb3: sta t2
+ lda t1                    ; first column
+ sec
+ sbc t2
+ lsr
+ clc
+ adc xs
+ sta t3
+ lda LOFF,y
+ sta t5
+ ldy t4                    ; the address of the row, from the code that draws it
+ ldx SPO,y
+ lda page
+ bne lb4
+ lda SPC0+7,x
+ sta q0
+ lda SPC0+8,x
+ bne lb5
+lb4: lda SPC1+7,x
+ sta q0
+ lda SPC1+8,x
+lb5: sta q0+1
+ ldy t3
+lb6: ldx cp
+ inx
+ beq lb7
+ tya                       ; is this place visible?
+ clc
+ adc cp
+ sec
+ sbc xe
+ tax
+ lda t4
+ cmp CLT,x
+ bcc lb8
+ cmp CLB,x
+ bcs lb8
+lb7: ldx t5
+ lda LTXT,x
+ sta (q0),y
+lb8: inc t5
+ iny
+ dec t2
+ bne lb6
+lb9: rts
 todelta: lda txl,x
  sta oxl
  lda txh,x
@@ -507,50 +852,115 @@ think: lda dt
  sta mdt
  lda dt
  sta pdt
- ldx #NT-1
-tk0: stx thing
- lda ttyp,x
- beq tk1
- cmp #4
- bcs tk2
- txa                       ; monsters: every other frame
+ ldx #NMONS-1              ; monsters: every other picture
+ txa
  eor frame
  and #1
- bne tk1
+ beq tk0
+ dex
+tk0: stx thing
  jsr monster
- jmp tk1
-tk2: cmp #8
- bcs tk3
- jsr item
- jmp tk1
-tk3: bne tk4
- lda thp,x                 ; barrel
- bne tk1
- jsr explode
- jmp tk1
-tk4: cmp #9
- bne tk5
- jsr fireball
- jmp tk1
-tk5: lda ttm,x             ; explosion
- sec
- sbc dt
- sta ttm,x
- bcs tk1
- jsr remove
-tk1: ldx thing
+ ldx thing
+ dex
  dex
  bpl tk0
+ lda boom                  ; a barrel was hit or is burning
+ beq tk4
+ lda #0
+ sta boom
+ ldx #NMONS+NBAR-1
+tk2: stx thing
+ lda ttyp,x
+ beq tk3
+ inc boom
+ cmp #8
+ bne tk2a
+ lda thp,x
+ bne tk2b
+ jsr explode
+ jmp tk3
+tk2a: jsr burn
+ jmp tk3
+tk2b: dec boom
+tk3: ldx thing
+ dex
+ cpx #NMONS
+ bcs tk2
+tk4: ldx psec                ; things to pick up: only those in our sector
+ lda SHEAD,x
+ bmi tk6
+tk5: tax
+ lda TNEXT,x
+ pha
+ lda ttyp,x
+ cmp #4
+ bcc tk5a
+ cmp #8
+ bcs tk5a
+ stx thing
+ jsr item
+tk5a: pla
+ bpl tk5
+tk6:
+ ldx #NT-1
+tk7: lda ttyp,x
+ beq tk8
+ stx thing
+ cmp #9
+ beq tk9
+ jsr burn
+ jmp tk10
+tk9: jsr fireball
+tk10: ldx thing
+tk8: dex
+ cpx #NT0
+ bcs tk7
  lda #0
  sta alert
  rts
+burn: lda ttm,x             ; explosion
+ sec
+ sbc dt
+ sta ttm,x
+ bcs near9
+ jmp remove
+near9: rts
 remove: lda #0
  sta ttyp,x
  ldy tsec,x
- lda SCNT,y
+ lda #255
+ sta tsec,x
+; take thing x out of the list of sector y
+unlink: lda SCNT,y
  sec
  sbc #1
  sta SCNT,y
+ txa
+ cmp SHEAD,y
+ bne un1
+ lda TNEXT,x
+ sta SHEAD,y
+ rts
+un1: sta t4
+ lda SHEAD,y
+un2: tay
+ lda TNEXT,y
+ cmp t4
+ bne un2
+ lda TNEXT,x
+ sta TNEXT,y
+ rts
+; put it in
+link: tya
+ sta tsec,x
+ lda SCNT,y
+ clc
+ adc #1
+ sta SCNT,y
+ lda SHEAD,y
+ sta TNEXT,x
+ txa
+ sta SHEAD,y
  rts
 near: jsr todelta          ; carry clear if thing x is within A (1/64 units) of the player in x and y
  lda dxh
@@ -562,8 +972,6 @@ near: jsr todelta          ; carry clear if thing x is within A (1/64 units) of 
  lda dyl
  cmp crad
 nr1: rts
-nr2: sec
- rts
 item: lda tsec,x
  cmp psec
  bne it9
@@ -658,18 +1066,13 @@ giveback: ldx thing
  lda pyh
  sta tyh,x
  ldy tsec,x
- lda SCNT,y
- sec
- sbc #1
- sta SCNT,y
+ cpy csec
+ beq gb0
+ jsr unlink
+ ldx thing
  ldy csec
- tya
- sta tsec,x
- lda SCNT,y
- clc
- adc #1
- sta SCNT,y
- ldx #4
+ jsr link
+gb0: ldx #4
 gb1: lda psave,x
  sta pxl,x
  dex
@@ -898,7 +1301,8 @@ at6: ldy #NT-1             ; free slot
 at7: lda ttyp,y
  beq at8
  dey
- bpl at7
+ cpy #NT0
+ bcs at7
  rts
 at8: lda txl,x
  sta txl,y
@@ -919,13 +1323,14 @@ at8: lda txl,x
  lda #9
  sta ttyp,y
  lda tsec,x
- sta tsec,y
- tax
- inc SCNT,x
- lda SF,x
+ sty t4
+ ldx t4
+ tay
+ lda SF,y
  clc
  adc #24
- sta tz,y
+ sta tz,x
+ jsr link
  ldy #SFX_FIRE
  jmp sfx
 fireball: jsr borrow
@@ -1085,7 +1490,7 @@ wo4: ldy #SFX_PAIN
  jmp sfx
 wo2: ldx ttyp,y
  cpx #4
- bcs wo9
+ bcs wo8
  lda #4
  sta tst,y
  lda #14
@@ -1093,6 +1498,8 @@ wo2: ldx ttyp,y
  inc kills
  ldy #SFX_DIE
  jmp sfx
+wo8: lda #1                 ; barrel
+ sta boom
 wo9: rts
 ; the player loses A
 hurt: ldx dead
@@ -1130,7 +1537,10 @@ hu3: lda #0
 hu4: ldy #SFX_OUCH
  jmp sfx
 ; ================= shotgun
-weapon: lda gunt
+weapon: lda usek             ; the space bar is opening a door
+ cmp #2
+ beq we9
+ lda gunt
  sec
  sbc dt
  bcs we1
@@ -1182,62 +1592,51 @@ drawgun: lda dead
  cpx #10
  bcc dg1
  lda #2
-dg1: tax
- lda GUNL,x
- sta tp
- lda GUNH,x
- sta tp+1
- lda #0                    ; sway while walking
+dg1: asl
  sta t0
- lda keys
+ lda keys                  ; sway while walking
  and #51
  beq dg2
  lda tick
  and #16
  beq dg2
- lda #1
- sta t0
-dg2: ldx #0
-dg3: lda GROWL,x
- clc
- adc t0
- sta q0
- lda GROWH,x
- adc #0
- sta q0+1
- ldy #25
-dg4: lda (tp),y
- beq dg5
- sta (q0),y
-dg5: dey
- bpl dg4
- lda tp
- clc
- adc #26
- sta tp
- bcc dg6
- inc tp+1
-dg6: inx
- cpx #9
- bne dg3
+ inc t0
+dg2: asl t0
+ lda t0
+ ora page
+ tax
+@pics
+ lda GCL,x
+ sta dgj+1
+ lda GCH,x
+ sta dgj+2
+dgj: jsr $ffff
+ lda #CTL
+ sta $fff0
  rts
 ; ================= doors
+; return opens doors, and so does the space bar if there is nothing to shoot at and the door is closed
 use: lda keys
- and #128
+ and #192
  beq us0
- lda usek
+ ldy usek                  ; once for each press
  bne us9
- lda #1
- sta usek
- lda fwall
+ sta ukey
+ asl
+ bcs use1
+ ldx tgt
+ inx
+ bne us9
+use1: lda fwall
  cmp #255
  beq us9
  sta wi
+ pha
+ jsr where
+ pla
  cmp #SWITCH
  bne us1
- jsr wdist
- lda ddh
- cmp #2
+ jsr reach
  bcs us9
  lda #1
  sta won
@@ -1245,6 +1644,18 @@ use: lda keys
  jmp sfx
 us0: sta usek
 us9: rts
+; carry clear if wall wi is close enough. then the key has done its work until it is pressed again
+reach: jsr wdist
+ lda ddh
+ cmp #2
+ bcs us9
+ lda #1
+ bit ukey
+ bmi re1
+ lda #2
+re1: sta usek
+ clc
+ rts
 us1: tax
  ldy WN,x
  cpy #255
@@ -1257,9 +1668,12 @@ us1: tax
  cmp #5
  bne us9
 us2: sty t6
- jsr wdist
- lda ddh
- cmp #2
+ bit ukey
+ bmi us2a
+ lda SF,y
+ cmp SC,y
+ bcc us9
+us2a: jsr reach
  bcs us9
  ldy t6
  lda SK,y
@@ -1353,13 +1767,20 @@ showmsg: lda msgt
  lda #0
 sm1: sta msgt
  ldy #0
+ lda page
+ bne sm3
 sm2: lda (msg),y
  beq sm9
- sta BUF+2,y
+ sta P0+1,y
  iny
  bne sm2
+sm3: lda (msg),y
+ beq sm9
+ sta P1+1,y
+ iny
+ bne sm3
 sm9: rts
-; number A at column x: three big digits
+; number A at column x: three big digits, or two
 number: stx t4
  ldy #0
 nu1: cmp #100
@@ -1373,7 +1794,12 @@ nu2: sta t5
  bne nu3
  lda #12
 nu3: jsr digit
- ldy #0
+ jmp nu3a
+num2: stx t4
+ sta t5
+ lda #0
+ sta t6
+nu3a: ldy #0
  lda t5
 nu4: cmp #10
  bcc nu5
@@ -1396,24 +1822,33 @@ digit: sta t3
  adc t3
  tax
  ldy t4
- lda DIGS,x
- sta $8000+1760,y
+ lda DIGS+0,x
+ sta P0+864+0,y
+ sta P1+864+0,y
  lda DIGS+1,x
- sta $8000+1761,y
+ sta P0+864+1,y
+ sta P1+864+1,y
  lda DIGS+2,x
- sta $8000+1762,y
+ sta P0+864+2,y
+ sta P1+864+2,y
  lda DIGS+3,x
- sta $8000+1840,y
+ sta P0+864+48,y
+ sta P1+864+48,y
  lda DIGS+4,x
- sta $8000+1841,y
+ sta P0+864+49,y
+ sta P1+864+49,y
  lda DIGS+5,x
- sta $8000+1842,y
+ sta P0+864+50,y
+ sta P1+864+50,y
  lda DIGS+6,x
- sta $8000+1920,y
+ sta P0+864+96,y
+ sta P1+864+96,y
  lda DIGS+7,x
- sta $8000+1921,y
+ sta P0+864+97,y
+ sta P1+864+97,y
  lda DIGS+8,x
- sta $8000+1922,y
+ sta P0+864+98,y
+ sta P1+864+98,y
  iny
  iny
  iny
@@ -1434,18 +1869,14 @@ st1: lda hud
  lda #0
  sta hud
  lda ammo
- ldx #6
- jsr number
+ ldx #4
+ jsr num2
  lda health
- ldx #25
+ ldx #15
  jsr number
- lda #10
- jsr digit
  lda armor
- ldx #56
+ ldx #39
  jsr number
- lda #10
- jsr digit
  ldx #0                    ; face
  lda health
  cmp #60
@@ -1467,47 +1898,74 @@ st4: lda FACO,x
  tax
  ldy #0
 st5: lda FACES,x
- sta $8000+1760+41,y
+ sta P0+864+25,y
+ sta P1+864+25,y
  lda FACES+8,x
- sta $8000+1840+41,y
+ sta P0+864+73,y
+ sta P1+864+73,y
  lda FACES+16,x
- sta $8000+1920+41,y
+ sta P0+864+121,y
+ sta P1+864+121,y
  inx
  iny
  cpy #8
  bne st5
  lda key
  beq st9
- ldx #4
+ ldx #3
 st6: lda KEYT,x
- sta $8000+1840+73,x
+ sta P0+864,x
+ sta P1+864,x
  dex
  bpl st6
 st9: rts
-bar: ldx #239
-ba1: lda #32
- sta $8000+1760,x
- dex
- cpx #255
- bne ba1
- ldx #4
-ba2: lda BAR1,x
- sta $8000+1841,x
- dex
- bpl ba2
- ldx #5
-ba3: lda BAR2,x
- sta $8000+1840+18,x
- dex
- bpl ba3
- ldx #4
-ba4: lda BAR3,x
- sta $8000+1840+51,x
- dex
- bpl ba4
+bar: jsr clrbar
+ ldy #TX_BAR1
+ jsr say
+ ldy #TX_BAR2
+ jsr say
+ ldy #TX_BAR3
+ jsr say
  lda #1
  sta hud
  rts
+clrbar: ldx #143
+ lda #32
+ba1: sta P0+864,x
+ sta P1+864,x
+ dex
+ cpx #255
+ bne ba1
+ rts
+; text Y at its place, on both pages
+say: lda TXTL,y
+ sta tp
+ lda TXTH,y
+ sta tp+1
+ lda TXPL,y
+ sta q0
+ lda TXPH,y
+ sta q0+1
+ ldy #0
+sa1: lda (tp),y
+ beq sa2
+ sta (q0),y
+ iny
+ bne sa1
+sa2: lda q0
+ clc
+ adc #<P1-P0
+ sta q0
+ lda q0+1
+ adc #>P1-P0
+ sta q0+1
+ ldy #0
+sa3: lda (tp),y
+ beq sa4
+ sta (q0),y
+ iny
+ bne sa3
+sa4: rts
 ; ================= sound: one voice, the shift register of the VIA
 sfx: lda #0
  sta sdur

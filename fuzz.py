@@ -2,7 +2,8 @@
 import sys,random; from t import *; import level
 seed=int(sys.argv[1]); R=random.Random(seed); vs,W=level.build(); S=level.S; NT=len(level.THINGS)+8
 P=Pet(label='title'); P.s.settimeout(6); P.brk('main'); P.wr('inj',64); P.go(); P.wr('inj',0)
-P.wr('key',1); n=0; worst=0; seen=set(); last=None; lt=P['tick']; bad=0; sp0=None; end=time.time()+48
+if hasattr(P,'zero'): P.zero()          # simulator: count torn pictures from here on, the title writes its texts to both pages
+P.wr('key',1); n=0; worst=0; seen=set(); last=None; lt=P['tick']; bad=0; sp0=None; end=time.time()+float(os.environ.get("SECS",48))
 def dist(i,x,y):
     p=S[i]['p']; m=9
     for a,b in zip(p,p[1:]+p[:1]):
@@ -44,4 +45,4 @@ try:
             if list(P.rd('SCNT',len(S)))!=cn: bad+=1; print('counter mismatch')
         if bad>8: break
 finally: P.close()
-print('seed',seed,'frames',n,'sectors visited',len(seen),'bad',bad,'slowest frame',worst,'ticks')
+print('tears',P.tears()) if hasattr(P,'tears') else None; print('seed',seed,'frames',n,'sectors visited',len(seen),'bad',bad,'slowest frame',worst,'ticks')

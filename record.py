@@ -5,8 +5,8 @@ VICE is stopped after every frame the game draws and the text screen is copied o
 value the game writes to its sound chip is logged as well; a second VICE then plays that log back without a stop
 and records it, because stopping VICE would leave gaps in the sound. Needs VICE 3.10 (xpet) and ffmpeg."""
 import os,runpy,struct,subprocess,sys,tempfile
-import t; from asm6502 import assemble
-OUT=os.path.abspath(sys.argv[1]); TITLE=int(sys.argv[2]) if len(sys.argv)>2 else 40; CYCLES=20032; END=275
+import t,columns; from asm6502 import assemble
+OUT=os.path.abspath(sys.argv[1]); TITLE=int(sys.argv[2]) if len(sys.argv)>2 else 40; CYCLES=19992; END=275
 tmp=tempfile.mkdtemp(); T=lambda n: os.path.join(tmp,n); Real=t.Pet
 class Rec(Real):
     def __init__(s,**k):
@@ -26,7 +26,8 @@ class Rec(Real):
                 k=s['tick']; s.now+=(k-s.last)&255; s.last=k
                 if struct.unpack('<H',m[3][:2])[0]!=s.l['so_2']: break
                 d=s.req(0x31,b'\0'); s.snd[s.now]=(next(d[i+2] for i in range(2,len(d),4) if d[i+1]==0),s['sfp'])   # register 0 is A
-            s.film.append((s.now,s.rd(0x8000,2000)))
+            title=struct.unpack('<H',m[3][:2])[0]==s.l['ti9']                # there the picture is not yet handed over
+            s.film.append((s.now,s.rd(columns.PAGE[s['page']],1008) if title else b''.join(s.view())))
     def close(s):
         s.won=s['won']
         if s.won:
@@ -43,6 +44,12 @@ nx: .word 0
  lda #142                  ; same screen mode as the game
  jsr $ffd2
  sei
+ ldx #13                   ; and the same video timing
+crt: stx $e880
+ lda CRT,x
+ sta $e881
+ dex
+ bpl crt
  lda #<irq
  sta $90
  lda #>irq
@@ -75,6 +82,7 @@ sam: pla
  tax
  pla
  rti
+CRT: .byte '''+','.join(map(str,columns.CRT))+'''
  .align 256
 DATA:'''
     v=[x for k in range(n) for x in (log[k][::-1] if k in log else (0,0))]+[0]*600
@@ -97,11 +105,11 @@ on=[k/hz for k in sorted(log) if not any(k-j in log for j in range(1,5))]
 o=[x for x in onsets(sound(log,end)) if x>2.5]; off=o[0]-on[0]          # skips the beep at power-on
 print('film %.1fs, sound starts %.3fs into the recording'%(dur,off))
 print('sync error of the sounds that start from silence, in ms:',[round(1000*min((x-off-y for x in o),key=abs)) for y in on])
-p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','gray','-s','640x200','-r',f'1000000/{CYCLES}','-i','-','-ss',str(off),'-f','s16le','-ar','48000','-ac','1','-i',T('a'),
-  '-filter_complex',"[0:v]format=rgb24,lutrgb=r='val*0.40':g='val*0.84':b='val*0.27',scale=1920:1200:flags=neighbor,pad=2560:1440:320:120,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v];"
+p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','gray','-s','384x168','-r',f'1000000/{CYCLES}','-i','-','-ss',str(off),'-f','s16le','-ar','48000','-ac','1','-i',T('a'),
+  '-filter_complex',"[0:v]format=rgb24,lutrgb=r='val*0.40':g='val*0.84':b='val*0.27',scale=1536:1344:flags=neighbor,pad=2560:1440:512:48,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[v];"
   "[1:a]highpass=f=20,volume=0.7,afade=t=out:st=%.2f:d=0.6[a]"%(dur-.6),'-map','[v]','-map','[a]','-t',str(dur),'-c:v','libx264','-preset','veryfast','-crf','14','-colorspace','bt709','-color_primaries','bt709',
   '-color_trc','bt709','-c:a','aac','-b:a','128k','-movflags','+faststart',OUT],stdin=subprocess.PIPE)
 for i,(k,scr) in enumerate(film):
-    pic=b''.join(t.GL[c][y*8:y*8+8] for q in range(25) for y in range(8) for c in scr[q*80:q*80+80])
+    pic=b''.join(t.GL[c][y*8:y*8+8] for q in range(21) for y in range(8) for c in scr[q*48:q*48+48])
     for _ in range((film[i+1][0] if i+1<len(film) else end)-k): p.stdin.write(pic)
 p.stdin.close(); p.wait(); print(OUT,os.path.getsize(OUT),'bytes')

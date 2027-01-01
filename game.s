@@ -1,42 +1,306 @@
 ; ================= start
-start: lda #142                ; upper case + graphics, no gaps between the rows
+start: lda #142              ; upper case + graphics, no gaps between the rows
  jsr $ffd2
  sei
+ cld
  ldx #$ff
  txs
- lda #<irq
- sta $90
- lda #>irq
- sta $91
+ lda #$e0                  ; extra memory on; screen and i/o stay visible
+ sta $fff0
  ldx #2
  lda #0
-gs1: cpx #$90
- beq gs2
- cpx #$91
- beq gs2
- sta 0,x
-gs2: inx
+gs1: sta 0,x
+ inx
  bne gs1
- sta inj
- lda #>SQ1L
+ ldx #0
+ lda #32
+gs2: sta $8000,x
+ sta $8100,x
+ sta $8200,x
+ sta $8300,x
+ sta $8400,x
+ sta $8500,x
+ sta $8600,x
+ sta $8700,x
+ inx
+ bne gs2
+ ldx #13                   ; a window of 48 x 21 characters
+gs3: stx $e880
+ lda CRT,x
+ sta $e881
+ dex
+ bpl gs3
+ ldy #TX_WAIT
+ jsr say
+@init
+ lda #0
+ ldx #0
+gs4: sta WORK,x               ; the tables were loaded where the variables are
+ sta WORK+256,x
+ sta WORK+512,x
+ sta WORK+768,x
+ sta WORK+1024,x
+ sta WORK+1280,x
+ sta WORK+1536,x
+ sta WORK+1792,x
+ sta WORK+2048,x
+ sta WORK+2304,x
+ inx
+ bne gs4
+; ----------------- the gun, as code: 3 pictures, two places, two pages. one lda for each of its four characters
+ lda #$e8
+ sta $fff0
+ lda #<GUNC
+ sta p2
+ lda #>GUNC
+ sta p2+1
+ lda #0
+ sta t3
+gg0: ldx t3
+ lda p2
+ sta GCL,x
+ lda p2+1
+ sta GCH,x
+ lda #3
+ sta t4
+gg1: ldx t4
+ lda #$a9
+ jsr emit
+ lda GCHR,x
+ sta t5
+ jsr emit
+ ldx t3
+ lda GVPL,x
+ sta tp
+ lda GVPH,x
+ sta tp+1
+ lda GVAL,x
+ sta q0
+ lda GVAH,x
+ sta q0+1
+ lda #9
+ sta t6
+gg2: ldy #0
+gg3: lda (tp),y
+ cmp t5
+ bne gg4
+ lda #$8d
+ jsr emit
+ tya
+ clc
+ adc q0
+ php
+ jsr emit
+ plp
+ lda q0+1
+ adc #0
+ jsr emit
+gg4: iny
+ cpy #26
+ bne gg3
+ lda tp
+ clc
+ adc #26
+ sta tp
+ bcc gg5
+ inc tp+1
+gg5: lda q0
+ clc
+ adc #48
+ sta q0
+ bcc gg6
+ inc q0+1
+gg6: dec t6
+ bne gg2
+ dec t4
+ bpl gg1
+ lda #$60
+ jsr emit
+ inc t3
+ lda t3
+ cmp #12
+ bne gg0
+; ----------------- clearing the view, as code: one sta for each character
+ ldx #0
+cg0: lda CGH,x
+ beq cg1
+ sta p2+1
+ lda CGL,x
+ sta p2
+cg1: lda #$a9
+ jsr emit
+ lda CGC,x
+ jsr emit
+ lda CGSL,x
+ sta tp
+ lda CGSH,x
+ sta tp+1
+cg2: lda #$8d
+ jsr emit
+ lda tp
+ jsr emit
+ lda tp+1
+ jsr emit
+ inc tp
+ bne cg3
+ inc tp+1
+cg3: lda tp
+ cmp CGEL,x
+ bne cg2
+ lda tp+1
+ cmp CGEH,x
+ bne cg2
+ lda CGR,x
+ beq cg4
+ jsr emit
+cg4: inx
+ cpx #5
+ bne cg0
+; ----------------- low detail, as code: clearing every other column (twice, one for each page), and copying it to the next one
+ lda #<IMAGE
+ sta p2
+ lda #>IMAGE
+ sta p2+1
+ ldx #3
+gh0: stx t3
+ txa
+ lsr
+ php                       ; carry: page 0
+ lda #$a2
+ jsr emit
+ lda #46
+ jsr emit
+ lda #<P0
+ ldy #>P0
+ plp
+ bcs gh1
+ lda #<P1
+ ldy #>P1
+gh1: sta tp
+ sty tp+1
+ lda #18
+ sta t4
+gh2: lda t3
+ cmp #2
+ bcs gh3
+ lda #$bd
+ jsr emad
+ inc tp
+ lda #$9d
+ jsr emad
+ dec tp
+ jmp gh7
+gh3: ldy #32
+ lda t4
+ cmp #18
+ beq gh4
+ cmp #8
+ bne gh5
+ ldy #46
+gh4: lda #$a9
+ jsr emit
+ tya
+ jsr emit
+ lda t4
+gh5: cmp #9
+ beq gh7
+ cmp #10
+ beq gh7
+ lda #$9d
+ jsr emad
+gh7: lda tp
+ clc
+ adc #48
+ sta tp
+ bcc gh8
+ inc tp+1
+gh8: dec t4
+ bne gh2
+ lda #$ca
+ jsr emit
+ jsr emit
+ lda #$10
+ jsr emit
+ lda #$c8
+ cpx #2
+ bcs gh9
+ lda #$90
+gh9: jsr emit
+ lda #$60
+ jsr emit
+ dex
+ bpl gh0
+ lda #$ff
+ sta cmask
+ lda #$e0
+ sta $fff0
+ jmp pset
+emad: jsr emit
+ lda tp
+ jsr emit
+ lda tp+1
+emit: sty t0
+ ldy #0
+ sta (p2),y
+ ldy t0
+ inc p2
+ bne em1
+ inc p2+1
+em1: rts
+pset: lda #>SQ1L
  sta p1+1
- sta c1+1
- sta s1+1
  lda #>SQ2L
  sta p2+1
- sta c2+1
- sta s2+1
  lda #>SQ1H
  sta p3+1
- sta c3+1
- sta s3+1
  lda #>SQ2H
  sta p4+1
- sta c4+1
- sta s4+1
+; ----------------- every vertex, turned by every angle of a quarter turn
+vgen0: lda #0
+ sta qa
+vgen: ldx qa
+ lda VTB,x
+ sta $fff0
+@vptr a b
+ ldy #NV-1
+vg1: lda VXT,y
+ sta pxh
+ lda VYT,y
+ sta pyh
+ sty vtx
+ jsr rotp
+ ldy vtx
+ lda apl
+ sta (ap),y
+ lda aph
+ sta (ap2),y
+ lda afl
+ sta (bp),y
+ lda afh
+ sta (bp2),y
+ dey
+ bpl vg1
+ inc qa
+ lda qa
+ cmp #64
+ bne vgen
+ lda #CTL
+ sta $fff0
+ lda #$ff                  ; PC of diagonal walls: always taken for visible at first
+ sta PC+4
+ lda #1                    ; page 0 is on the screen
+ sta page
+ lda #0                    ; user port: all lines are inputs
+ sta $e843
+ lda #$7f                  ; timer 1: no interrupt, only its flag
+ sta $e84e
+ lda $e812
  cli
 ; ----------------- title: the arena slowly turning behind the logo
-title: jsr newgame
+title: lda #0
+ sta joym
+ jsr newgame
+ inc quiet                 ; no labels behind the logo
  lda #ARX
  sta pxh
  lda #ARY
@@ -48,35 +312,34 @@ title: jsr newgame
  clc
  adc #42
  sta ez
- lda #32
- ldx #0
-ti0: sta $8600,x
- sta $8700,x
- inx
- bne ti0
- ldx #TX4-TX3-1
-ti1: lda TX3,x
- sta $8000+1840+6,x
- dex
- bpl ti1
- ldx #TX5-TX4-1
-ti1b: lda TX4,x
- sta $8000+1920+6,x
- dex
- bpl ti1b
+ jsr clrbar
+ ldy #TX_HELP1
+ jsr say
+ ldy #TX_HELP2
+ jsr say
+ ldy #TX_HELP3
+ jsr say
 ti2: jsr clock
  inc ang
  jsr render
+ lda #CTL+8
+ sta $fff0
  lda #<LOGO
  sta tp
  lda #>LOGO
  sta tp+1
  ldx #0
-ti3: lda ROWL+1,x
+ti3: lda page
+ bne ti3a
+ lda ROWP0L,x
  sta q0
- lda ROWH+1,x
- sta q0+1
- ldy #79
+ lda ROWP0H,x
+ bne ti3b
+ti3a: lda ROWP1L,x
+ sta q0
+ lda ROWP1H,x
+ti3b: sta q0+1
+ ldy #47
 ti4: lda (tp),y
  cmp #32
  beq ti5
@@ -85,32 +348,30 @@ ti5: dey
  bpl ti4
  lda tp
  clc
- adc #80
+ adc #48
  sta tp
  bcc ti6
  inc tp+1
 ti6: inx
- cpx #11
+ cpx #9
  bne ti3
- ldx #TX2-TX1-1
-ti7: lda TX1,x
- sta BUF+80*14+26,x
- dex
- bpl ti7
+ lda #CTL
+ sta $fff0
+ ldy #TX_FOR
+ jsr say
  lda tick
  and #32
  beq ti9
- ldx #TX3-TX2-1
-ti8: lda TX2,x
- sta BUF+80*17+28,x
- dex
- bpl ti8
-ti9: jsr blit
+ ldy #TX_PRESS
+ jsr say
+ti9: jsr show
  jsr rand
  lda keys
  and #64
  beq ti2
  jsr newgame
+ lda #0
+ sta quiet
  jsr bar
  ldy #SFX_DOOR
  jsr sfx
@@ -128,7 +389,7 @@ ma2: jsr doors
  jsr render
  jsr drawgun
  jsr showmsg
-frame_: jsr blit
+frame_: jsr show
  jsr status
  lda won
  bne victory
@@ -140,8 +401,53 @@ frame_: jsr blit
  and #64
  beq main
  jmp title
+; the picture is ready: the interrupt turns the page. the video chip looks at the address when a picture begins, so between
+; the interrupt and that moment it can still be done here
+show: lda flip
+ bne show
+ sei
+ lda since
+ cmp #2
+ bcc sh1
+ bit $e84d
+ bvs sh0
+ lda $e845
+ cmp #T1S
+ bcc sh0
+ ldx page
+ jsr turn
+ cli
+ rts
+sh0: lda latc               ; late, and not for the first time lately: less detail for a while
+ beq sh2
+ lda #16
+ sta lodc
+sh2: lda #12
+ sta latc
+sh1: lda #1
+ sta flip
+ cli
+ rts
+; show page X, draw on the other one
+turn: txa
+ eor #1
+ sta page
+turn1: lda #12
+ sta $e880
+ lda PGH,x
+ sta $e881
+ lda #13
+ sta $e880
+ lda PGL,x
+ sta $e881
+ lda #0
+ sta flip
+ sta since
+ rts
 ; ----------------- level done
-victory: lda #32
+victory: lda flip
+ bne victory
+ lda #32
  ldx #0
 vi0: sta $8000,x
  sta $8100,x
@@ -153,37 +459,25 @@ vi0: sta $8000,x
  sta $8700,x
  inx
  bne vi0
- ldx #TX6-TX5-1
-vi1: lda TX5,x
- sta $8000+80*6+30,x
- dex
- bpl vi1
- ldx #TX7-TX6-1
-vi2: lda TX6,x
- sta $8000+80*10+30,x
- dex
- bpl vi2
- ldx #TX8-TX7-1
-vi3: lda TX7,x
- sta $8000+80*12+30,x
- dex
- bpl vi3
- ldx #TX3-TX2-1
-vi4: lda TX2,x
- sta $8000+80*18+28,x
- dex
- bpl vi4
+ ldy #TX_WON1
+ jsr say
+ ldy #TX_WON2
+ jsr say
+ ldy #TX_WON3
+ jsr say
+ ldy #TX_WON4
+ jsr say
  lda kills
- ldy #38
+ ldy #0
  jsr small
  lda #NMON
- ldy #44
+ ldy #6
  jsr small
  lda mins
- ldy #38+160
+ ldy #96
  jsr small
  lda secs
- ldy #41+160
+ ldy #99
  jsr small
 vi5: jsr clock
  lda keys
@@ -205,9 +499,11 @@ sl1: cmp #10
  inx
  bne sl1
 sl2: ora #48
- sta $8000+80*10+1,y
+ sta P0+48*9+25,y
+ sta P1+48*9+25,y
  txa
- sta $8000+80*10,y
+ sta P0+48*9+24,y
+ sta P1+48*9+24,y
  rts
 clock: sei                    ; every key touched since the last frame counts, however short
  lda klat
@@ -280,7 +576,9 @@ ng0: sta vars,x
  cpx #255
  bne ng0
  ldx #NS-1
-ng1: lda #0
+ng1: lda #255
+ sta SHEAD,x
+ lda #0
  sta SCNT,x
  lda SC0,x
  sta SC,x
@@ -299,13 +597,8 @@ ng2: lda #0
  sta txh,x
  lda T0Y,x
  sta tyh,x
- lda T0S,x
- sta tsec,x
- tay
- lda SCNT,y
- clc
- adc #1
- sta SCNT,y
+ ldy T0S,x
+ jsr link
  lda T0T,x
  sta ttyp,x
  tay
@@ -341,42 +634,113 @@ ng4: sta dst,x
  lda #20
  sta gunt
  rts
-blit: ldx #219
-bl1:
-@blit
- dex
- cpx #255
- bne bl1
- rts
-; ================= frame interrupt: clock and keyboard matrix
+; ================= frame interrupt: turn the page, clock and keyboard matrix
+irqram: pha
+ txa
+ pha
+ tya
+ pha
+; the interrupt comes with the vertical sync, on line 280 of 392. the view is lines 0 to 143. timer 1 runs out on line
+; FREEL of the next picture: from there on the page being shown may be cleared, that is faster than the beam and stays behind it
 irq: lda $e812
  cld
+ lda #<T1N
+ sta $e844
+ lda #>T1N
+ sta $e845
  inc tick
- ldx #KN-1
+ inc since
+ lda flip
+ beq ir0
+ lda since                 ; at most 25 pictures a second
+ cmp #2
+ bcc ir0
+ ldx page
+ lda flip
+ lsr
+ bne ir1                   ; 2: the main program is already drawing the next one
+ jsr turn
+ jmp ir0
+ir1: txa
+ eor #1
+ tax
+ jsr turn1
+ir0: lda tick               ; keys: every other time
+ lsr
+ bcs ir3
  lda #0
  sta kt
-ir1: lda KROW,x
- sta $e810
- lda $e812
- and KBIT,x
- bne ir2
- lda KACT,x
- ora kt
- sta kt
-ir2: dex
- bpl ir1
- lda kt
+@keys
+ lda $e84f                 ; joysticks at the user port: a line counts once it has been seen high, so nothing else there can hang a key
+ tax
+ ora joyr
+ sta joyr
+ txa
+ eor #$ff
+ and joyr
+ beq ir2
+ jsr joy
+ir2: lda kt
  ora inj
  sta know
  ora klat
  sta klat
- jsr sound
+ir3: jsr sound
  pla
  tay
  pla
  tax
  pla
  rti
+; joystick lines A are pulled low. there are two common wirings, told apart by what only one of them can do:
+; 0: one stick, left right up down - fire ; 1, 2: two sticks, up down left right each, fire = up and down at once.
+; of the two sticks the one whose fire button was used first (1 left, 2 right) walks and turns, the other one sidesteps
+joy: tax
+ lda joym
+ bne jy2
+ txa
+ and #$d0
+ beq jy0
+ lda #2
+ bne jy1
+jy0: txa
+ and #3
+ cmp #3
+ bne jy4
+ lda #1
+jy1: sta joym
+jy2: txa
+ and #15
+ tay
+ txa
+ lsr
+ lsr
+ lsr
+ lsr
+ tax
+ lda joym
+ lsr
+ bcc jy3
+ lda JMAIN,y
+ ora JSIDE,x
+ bcs jy5
+jy3: lda JSIDE,y
+ ora JMAIN,x
+jy5: ora kt
+ sta kt
+ rts
+jy4: txa
+ and #15
+ tay
+ lda JSI,y
+ ora kt
+ sta kt
+ txa
+ and #32
+ asl
+ ora kt
+ sta kt
+ rts
 ; ================= walking
 move: ldx #4                 ; where we stood
 mv0: lda pxl,x
@@ -425,10 +789,18 @@ mv5: lda keys
  jsr thrust
 mv6: lda psec
  sta csec
- lda #96
+ ldx #3                    ; standing still: nothing to check
+mv6a: lda pxl,x
+ cmp oldp,x
+ bne mv6b
+ dex
+ bpl mv6a
+ bmi mv6c
+mv6b: lda #96
  sta crad
  jsr collide
  jsr inside
+mv6c:
  lda csec
  sta psec
  tax                       ; eye height follows the floor
@@ -530,7 +902,23 @@ th3: lda pxl
  rts
 ; distance of the point p from wall wi, inside is positive: ddl,ddh in 1/64 unit
 wdist: ldx wi
- ldy WV0,x
+ ldy WK,x
+ cpy #4
+ beq wdg
+ lda QL,y                  ; parallel to an axis: one subtraction
+ sta ddl
+ lda QC,y
+ sec
+ sbc WX,x
+ cmp #$80
+ ror
+ ror ddl
+ cmp #$80
+ ror
+ ror ddl
+ sta ddh
+ rts
+wdg: ldy WV0,x
  lda #0
  sta oxl
  sta oyl
@@ -544,7 +932,11 @@ wdist: ldx wi
  sta dl
  lda dxh
  sta dh
+ lda #0
+ sta ddl
+ sta ddh
  lda WNX,x
+ beq wd1
  jsr mul168
  lda tl
  sta ddl
@@ -561,11 +953,13 @@ wdist: ldx wi
  lda #0
  sbc ddh
  sta ddh
-wd1: lda dyl
- sta dl
- lda dyh
- sta dh
+wd1: ldx wi
  lda WNY,x
+ beq wd3
+ ldy dyl
+ sty dl
+ ldy dyh
+ sty dh
  jsr mul168
  ldx wi
  lda WNS,x
@@ -587,7 +981,7 @@ wd2: lda ddl
  lda ddh
  adc th
  sta ddh
- rts
+wd3: rts
 ; can one walk through wall wi? carry set = no
 blocked: ldx wi
  ldy WN,x
@@ -616,24 +1010,45 @@ bk2: lda SC,y              ; head room, also against the higher floor of the two
 bk1: sec
  rts
 ; keep the point p inside csec, radius crad (1/64 unit); follow it through openings
+; walls further away than two units are skipped after one comparison
 collide: lda #4
  sta cnt
-co0: ldx csec
- lda SW0,x
- sta wi
- lda SW1,x
+ lda #0
+ sta QC+4                  ; diagonal walls always get the long calculation
+ sta touch
+co0: jsr where
+ lda #0
+ sta close
+ ldy csec
+ lda SW1,y
  sta wend
-co1: jsr blocked
- bcc co2
+ lda SW0,y
+ tax
+co1: ldy WK,x
+ lda QC,y
+ sec
+ sbc WX,x
+ cmp #2
+ bcc co1a
+ bpl co2
+co1a: cpy #4
+ bne co1b
+ jsr dnear
+ bcs co2
+co1b: stx wi
+ inc close
+ jsr blocked
+ bcc co2x
  jsr wdist
  lda ddh
  bmi co3
- bne co2
+ bne co2x
  lda ddl
  cmp crad
- bcs co2
-co3: jsr within
- bcs co2
+ bcs co2x
+co3: inc touch             ; not where it should be
+ jsr within
+ bcs co2x
  inc chit
  lda crad               ; push out along the normal
  sec
@@ -646,32 +1061,119 @@ co3: jsr within
  lda #255
  sta dl
 co4: jsr push
-co2: inc wi
- lda wi
- cmp wend
+ jsr where
+co2x: ldx wi
+co2: inx
+ cpx wend
  bne co1
- ldx csec
- lda SW0,x
- sta wi
-co5: jsr blocked
+ lda close
+ beq co9
+ ldy csec
+ lda SW0,y
+ tax
+co5: ldy WK,x
+ lda QC,y
+ sec
+ sbc WX,x
+ cpy #4
+ beq co5b
+ cmp #0
+ bpl co6
+ bmi co5a
+co5b: jsr dnear
  bcs co6
+co5a: stx wi
+ jsr blocked
+ bcs co6x
  jsr wdist
  lda ddh
- bpl co6
+ bpl co6x
  ldx wi                    ; crossed over into the next sector
  lda WN,x
  sta csec
  dec cnt
  bne co0
+ inc touch
  rts
-co6: inc wi
- lda wi
- cmp wend
+co6x: ldx wi
+co6: inx
+ cpx wend
  bne co5
+co9: rts
+; diagonal wall X: carry set if p is more than two units away from the rectangle around it
+dnear: ldy WX,x
+ lda pxh
+ cmp DX0,y
+ bcc dn1
+ cmp DX1,y
+ bcs dn2
+ lda pyh
+ cmp DY0,y
+ bcc dn1
+ cmp DY1,y
+ rts
+dn1: sec
+dn2: rts
+; the point p for the quick comparison: whole units, and their complement for walls facing back
+where: lda pxh
+ sta QC
+ eor #$ff
+ sta QC+1
+ lda pyh
+ sta QC+2
+ eor #$ff
+ sta QC+3
+ lda pxl
+ sta QL
+ eor #$ff
+ sta QL+1
+ lda pyl
+ sta QL+2
+ eor #$ff
+ sta QL+3
  rts
 ; after wdist: carry set if p is beyond the ends of wall wi
 within: ldx wi
- lda dyl
+ lda WK,x
+ cmp #4
+ beq wig
+ ldy WV0,x                 ; parallel to an axis: whole units are enough, WLN is the length + 1
+ lsr
+ beq wi1
+ bcs wi3
+ lda pxl                   ; faces +y
+ clc
+ adc #128
+ lda pxh
+ adc #0
+ sec
+ sbc VXT,y
+ cmp WLN,x
+ rts
+wi3: lda #128                ; faces -y  (carry is set)
+ sbc pxl
+ lda VXT,y
+ sbc pxh
+ cmp WLN,x
+ rts
+wi1: bcs wi2
+ lda #128                  ; faces +x
+ sec
+ sbc pyl
+ lda VYT,y
+ sbc pyh
+ cmp WLN,x
+ rts
+wi2: lda pyl                 ; faces -x
+ clc
+ adc #128
+ lda pyh
+ adc #0
+ sec
+ sbc VYT,y
+ cmp WLN,x
+ rts
+wig: lda dyl
  sta dl
  lda dyh
  sta dh
@@ -730,12 +1232,28 @@ wsgn: bpl wi8
  sta th
 wi8: rts
 ; last safety net: whatever ended up outside its sector goes back to where it came from
-inside: ldx csec
- lda SW0,x
- sta wi
- lda SW1,x
+inside: lda touch            ; nothing near: nothing to check
+ beq co9
+ jsr where
+ ldy csec
+ lda SW1,y
  sta wend
-in1: jsr wdist
+ lda SW0,y
+ tax
+in1: ldy WK,x
+ lda QC,y
+ sec
+ sbc WX,x
+ cpy #4
+ beq in2b
+ cmp #0
+ bpl in3
+ bmi in2
+in2b: jsr dnear
+ bcs in3
+in2: stx wi
+ jsr wdist
+ ldx wi
  lda ddh
  bpl in3
  cmp #$ff
@@ -743,9 +1261,8 @@ in1: jsr wdist
  lda ddl
  cmp #$f2
  bcc in4
-in3: inc wi
- lda wi
- cmp wend
+in3: inx
+ cpx wend
  bne in1
  rts
 in4: ldx #3
@@ -758,7 +1275,41 @@ in5: lda oldp,x
  inc chit
  rts
 push: ldx wi
- lda WNX,x
+ lda WK,x
+ cmp #4
+ beq pug
+ tay                       ; parallel to an axis
+ lda #0
+ sta t1
+ lda dl
+ asl
+ rol t1
+ asl
+ rol t1
+ sta t0
+ cpy #1
+ beq pu5x
+ bcc pu4x
+ cpy #3
+ beq pu7
+ bne pu6y
+pu4x: lda pxl
+ clc
+ adc t0
+ sta pxl
+ lda pxh
+ adc t1
+ sta pxh
+ rts
+pu5x: lda pxl
+ sec
+ sbc t0
+ sta pxl
+ lda pxh
+ sbc t1
+ sta pxh
+ rts
+pug: lda WNX,x
  ldy dl
  jsr umul
  jsr pshift
@@ -788,7 +1339,7 @@ pu6: lda WNY,x
  lda WNS,x
  asl
  bmi pu7
- lda pyl
+pu6y: lda pyl
  clc
  adc t0
  sta pyl
