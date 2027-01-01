@@ -23,14 +23,14 @@ Each one is a single `.prg` file. Click to download it; you need nothing else fr
 ## Also here: DOOM for the PET 8096
 
 A playable Doom-style shooter for the same machine, with angled walls, stairs, windows, monsters, doors and a shotgun,
-drawn with ROM characters. It is a new game with its own level and art. It runs at 24 pictures a second on average (the
+drawn with ROM characters. It is a new game with its own level and art. It runs at about 23 pictures a second on average (the
 [first version](https://youtu.be/mahm3BY9gA4) at 6), has names on doors, monsters and items, and can be played with a joystick.
-The head of the nearest monster has twice the rows of the rest, because its characters are replaced in the middle of a row, right
-behind the beam.
+Walls are outlines, and only the ones that face the sun are solid. The head of the nearest monster and the gun have twice the rows of the
+rest, because their characters are replaced in the middle of a row, right behind the beam.
 The status bar with its big numbers and the head uses a trick from the demo: below the view the video chip starts another picture
 with rows half as high.
 
-**[▶ Watch the DOOM video on YouTube](https://youtu.be/w-Fevyut1A4)** (two minutes, with sound) · **[Get the game and its source on the `doom` branch](https://github.com/MateSteinforth/impossible-8096/tree/doom)**
+**[▶ Watch the DOOM video on YouTube](https://youtu.be/w-Fevyut1A4)** (two minutes, with sound; it still shows the walls and the gun of the version before) · **[Get the game and its source on the `doom` branch](https://github.com/MateSteinforth/impossible-8096/tree/doom)**
 
 [![Six scenes from DOOM for the PET 8096](docs/doom.png)](https://youtu.be/w-Fevyut1A4)
 
