@@ -3,13 +3,25 @@ import os,re,socket,struct,subprocess,time,random
 X='/Applications/vice-arm64-gtk3-3.10/bin/xpet'
 CG=open('/Applications/vice-arm64-gtk3-3.10/VICE.app/Contents/Resources/share/vice/PET/characters-2.901447-10.bin','rb').read()
 GL=[bytes((255 if (b^(255 if c&128 else 0))>>(7-i)&1 else 0) for b in CG[(c&127)*8:(c&127)*8+8] for i in range(8)) for c in range(256)]
-def pixels(rows,title=False):
+def pixels(rows,title=False,low={}):
     """24 rows of 48 characters -> 176 lines of 384 pixels: 18 rows of the view, four empty lines, and the status bar. that one has rows of
     four lines, which show the upper half of their characters: five of them and a normal one in the game, one and three normal ones on the title"""
     px=lambda r,h: b''.join(GL[c][y*8:y*8+8] for y in range(h) for c in r)
-    return b''.join(px(r,8) for r in rows[:18])+bytes(4*384)+b''.join(px(r,4 if i<(1 if title else 5) else 8) for i,r in enumerate(rows[18:22 if title else 24]))
-def picture(rows,fn,title=False):
-    p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','gray','-s','384x176','-i','-','-vf','scale=768:704:flags=neighbor','-frames:v','1',fn],stdin=subprocess.PIPE); p.communicate(pixels(rows,title))
+    def row(i,r):                                          # low: characters whose lower half comes from another one
+        q=bytes(low.get((i,c),v) for c,v in enumerate(r)); return b''.join(GL[c][y*8:y*8+8] for y in range(8) for c in (r if y<4 else q))
+    return b''.join(row(i,r) for i,r in enumerate(rows[:18]))+bytes(4*384)+b''.join(px(r,4 if i<(1 if title else 5) else 8) for i,r in enumerate(rows[18:22 if title else 24]))
+def halves(P,page):
+    """the head with two characters to a cell on this page, from the code that changes it: {(row, column): (upper, lower)}"""
+    if 'SWC' not in P.l or not P.rd('hdn',2)[page]: return {}
+    n,e,A,B=P.rd('hdn',2)[page],P.rd('hep',2)[page],P.rd('SWC',198),P.rd('RSC',198)
+    return {divmod((A[x+6+5*k]<<8)+k+A[x+1]-0x8000-864*page,48):(B[x+3+5*k],A[x+3+5*k]) for x in range(e,e+33*n,33) for k in range(6)}
+def film(P,page,rows):
+    """pixels of these rows with the head as the beam shows it, no matter which half is in the screen memory right now"""
+    H=halves(P,page); R=[bytearray(r) for r in rows]
+    for (r,c),(u,l) in H.items(): R[r][c]=u
+    return pixels(R,P['bmd']==0,{k:v[1] for k,v in H.items()})
+def picture(px,fn):
+    p=subprocess.Popen(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','gray','-s','384x176','-i','-','-vf','scale=768:704:flags=neighbor','-frames:v','1',fn],stdin=subprocess.PIPE); p.communicate(px)
 class Pet:
     def __init__(s,prg='doom',label='frame_',args=('+sound','-warp')):
         s.l={x.split('.')[-1]:int(x.split()[1],16) for x in open(prg+'.lbl').read().split('\n') if x}
@@ -41,10 +53,11 @@ class Pet:
     def __getitem__(s,k): return s.rd(k)[0]
     def clock(s):      # frame time by the running tick counter
         return s['tick']
+    def newest(s): return s['page']^(s['flip']!=1)
     def view(s):       # the picture finished last: 18 rows of 48 characters and the 6 of the status bar. until it is shown it is on the page being drawn on
-        a=0x8000+48*18*(s['page']^(s['flip']!=1)); d=s.rd(a,48*18)+s.rd(0x8000+48*36,48*6); return [d[i:i+48] for i in range(0,len(d),48)]
+        a=0x8000+48*18*s.newest(); d=s.rd(a,48*18)+s.rd(0x8000+48*36,48*6); return [d[i:i+48] for i in range(0,len(d),48)]
     def shot(s,fn):
-        picture(s.view(),fn,s['bmd']==0)
+        picture(film(s,s.newest(),s.view()),fn)
     def close(s):
         try: os.killpg(s.p.pid,9)
         except OSError: pass

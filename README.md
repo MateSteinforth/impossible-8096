@@ -4,9 +4,9 @@ A Doom-style 3D shooter for the Commodore PET / CBM 8096: a 1 MHz 6502, no graph
 Everything on screen is made of the letters in the character ROM. The view is 48x18 characters, and it runs at up to
 25 pictures a second.
 
-**[▶ Watch the video on YouTube](https://youtu.be/0pQlb3BK_CQ)** (the whole level in two minutes, with sound)
+**[▶ Watch the video on YouTube](https://youtu.be/w-Fevyut1A4)** (the whole level in two minutes, with sound)
 
-[![Six scenes from the game](docs/doom.png)](https://youtu.be/0pQlb3BK_CQ)
+[![Six scenes from the game](docs/doom.png)](https://youtu.be/w-Fevyut1A4)
 
 [The first version](https://youtu.be/mahm3BY9gA4) had 80 columns, but only 6 pictures a second.
 
@@ -70,7 +70,8 @@ settings of VICE, 4 and up are real joysticks.
 - **Finer status bar.** Below the view the video chip is told to begin another picture, with rows of four lines instead of eight.
   They show only the upper half of each character: twice as many rows, and about 180 different pieces to build the numbers and the
   head from. The head looks around, fires, gets hurt and dies. All of this takes five short interrupts per video frame and costs
-  less than one percent of the speed. The third picture in every frame is an empty one that VICE needs to find the right place for the others.
+  less than one percent of the speed; the head of a monster needs up to three more. The third picture in every frame is an empty one
+  that VICE needs to find the right place for the others.
 - **DOOM, WOOD, MOOD.** The logo melts from one word into the next, column by column. It starts at once and runs in the interrupt
   while the tables are still being calculated.
 - **Generated code.** Clearing the view and drawing the gun are long rows of `STA`, written into the extra memory at the start.

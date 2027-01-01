@@ -46,7 +46,7 @@ class Sim:
         """(characters changed on the page being shown before the beam had passed them, by which address last, on which line). counts from the last zero()"""
         a,b=ctypes.c_int(),ctypes.c_int(); n=s.L.tears(s.p,a,b); return n-s.t0,s.name(a.value) if n>s.t0 else '',b.value
     def shot(s,fn):
-        from t import picture; picture(s.view(),fn,s['bmd']==0)
+        from t import picture,film; picture(film(s,s['shp'],s.view()),fn)
     def writes(s):
         """on which lines of the video frame (0: the view begins) the registers of the video chip were written, for every value: earliest and latest"""
         o={}

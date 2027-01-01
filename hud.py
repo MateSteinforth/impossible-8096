@@ -28,5 +28,5 @@ def bar(ammo,health,armor,face,key=True):
         for r in range(3): B[r][KEYX:KEYX+5]=KEY[5*r:5*r+5]
     return B
 if __name__=='__main__':
-    import sys; from t import picture
-    picture([[32]*48]*18+bar('98',' 86','187',6),sys.argv[1])
+    import sys; from t import picture,pixels
+    picture(pixels([[32]*48]*18+bar('98',' 86','187',6)),sys.argv[1])

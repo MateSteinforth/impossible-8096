@@ -22,7 +22,7 @@ class Rec(Real):
         for _ in range(TITLE): s.go()
         drop(c)
     def add(s,page):
-        d=s.rd(columns.PAGE[page],864); s.film.append((s.now,t.pixels([d[i:i+48] for i in range(0,864,48)]+s.view()[18:],s['bmd']==0)))
+        d=s.rd(columns.PAGE[page],864); s.film.append((s.now,t.film(s,page,[d[i:i+48] for i in range(0,864,48)]+s.view()[18:])))
     def go(s,n=1):
         if s.film is None: return super().go(n)
         for _ in range(n):
@@ -36,7 +36,7 @@ class Rec(Real):
                 d=s.req(0x31,b'\0'); s.snd[s.now]=(next(d[i+2] for i in range(2,len(d),4) if d[i+1]==0),s['sfp'])   # register 0 is A
             title=struct.unpack('<H',m[3][:2])[0]==s.l['ti9']                # there the picture is not yet handed over
             if title: s.add(s['page'])
-            else: s.film.append((s.now,t.pixels(s.view(),s['bmd']==0)))
+            else: s.film.append((s.now,t.film(s,s.newest(),s.view())))
     def close(s):
         s.won=s['won']
         if s.won:
