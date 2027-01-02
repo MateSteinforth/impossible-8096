@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>DOOM for the Commodore PET 8096</title>
+  <style>
+    :root {
+      --bg: #0b0e0c;
+      --panel: #141916;
+      --border: #26332a;
+      --green: #38ff7a;
+      --green-dim: #1d7a3f;
+      --text: #c9e2d0;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toolbar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .toolbar button {
+      background: #1b221e;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .toolbar button.on {
+      border-color: var(--green-dim);
+      color: var(--green);
+    }
+    .stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      position: relative;
+    }
+    .bezel {
+      position: relative;
+      height: 100%;
+      max-height: 100%;
+      max-width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #030704;
+      border: 2px solid #232d26;
+      border-radius: 10px;
+      box-shadow: 0 0 36px rgba(56, 255, 122, 0.08), inset 0 0 24px rgba(0, 0, 0, 0.9);
+      overflow: hidden;
+      display: flex;
+    }
+    canvas#screen {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    footer.keys {
+      text-align: center;
+      padding: 6px 12px;
+      font-size: 11px;
+      color: #7c9684;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    footer.keys kbd {
+      background: #1e2721;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 1px 5px;
+      color: var(--text);
+    }
+
+    /* Touch controls for mobile / coarse pointers */
+    .touch-controls {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px 12px;
+      gap: 12px;
+      flex-shrink: 0;
+      touch-action: none;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(2, 48px);
+      gap: 6px;
+    }
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(2, 62px);
+      grid-template-rows: repeat(2, 48px);
+      gap: 8px;
+    }
+    .tbtn {
+      background: rgba(24, 34, 27, 0.88);
+      border: 1px solid #354c3c;
+      border-radius: 8px;
+      color: var(--green);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    .tbtn.active, .tbtn:active {
+      background: rgba(56, 255, 122, 0.25);
+      border-color: var(--green);
+    }
+    .tbtn.fire {
+      grid-column: span 2;
+      background: rgba(45, 22, 22, 0.88);
+      border-color: #6b3838;
+      color: #ff7b7b;
+    }
+    .tbtn.fire.active, .tbtn.fire:active {
+      background: rgba(255, 100, 100, 0.3);
+      border-color: #ff8a8a;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      footer.keys { display: none; }
+      .touch-controls { display: flex; }
+    }
+    @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+      header { padding: 4px 10px; }
+      .stage { padding: 4px; }
+      .touch-controls {
+        position: fixed;
+        inset: auto 0 6px 0;
+        pointer-events: none;
+        padding: 0 12px;
+      }
+      .dpad, .actions { pointer-events: auto; opacity: 0.78; }
+      .dpad { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(2, 42px); }
+      .actions { grid-template-columns: repeat(2, 54px); grid-template-rows: repeat(2, 42px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title">DOOM / PET 8096</div>
+      <div class="toolbar">
+        <button id="btn-sound" class="on">Sound: ON</button>
+        <button id="btn-crt" class="on">CRT: ON</button>
+        <button id="btn-speed">CPU: 1×</button>
+        <button id="btn-reset">Reset</button>
+        <button id="btn-full">Full</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="bezel">
+        <canvas id="screen"></canvas>
+      </div>
+    </main>
+
+    <div class="touch-controls">
+      <div class="dpad">
+        <button class="tbtn" data-act="sideleft">SL</button>
+        <button class="tbtn" data-act="ahead">▲</button>
+        <button class="tbtn" data-act="sideright">SR</button>
+        <button class="tbtn" data-act="left">◀</button>
+        <button class="tbtn" data-act="back">▼</button>
+        <button class="tbtn" data-act="right">▶</button>
+      </div>
+      <div class="actions">
+        <button class="tbtn fire" data-act="fire">FIRE</button>
+        <button class="tbtn" data-act="open" style="grid-column: span 2;">OPEN</button>
+      </div>
+    </div>
+
+    <footer class="keys">
+      <kbd>W</kbd>/<kbd>S</kbd> or <kbd>↑</kbd>/<kbd>↓</kbd> Walk ·
+      <kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> Turn ·
+      <kbd>Q</kbd>/<kbd>E</kbd> Strafe ·
+      <kbd>Space</kbd> Fire ·
+      <kbd>Enter</kbd> Open ·
+      Gamepad supported
+    </footer>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
