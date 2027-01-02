@@ -1,3 +1,25 @@
+# DOOM for the Seiko Ruputer (MN10200 / Aurex2)
+
+A native **Seiko Ruputer** (MN10200, 102×64 monochrome LCD) port of DOOM from this repo, built for [Aurex2](https://github.com/matching/Aurex2).
+
+![DOOM on the Seiko Ruputer](docs/doom-ruputer.gif)
+
+- **Executable:** `doom.exf` (11,200 bytes, `load=0x040000`, `entry=0x040000`)
+- **Build:** `python3 build_ruputer.py` (uses `asm_mn10200.py` and `level.py`)
+- **Simulate / Record:** `python3 ruputer_sim.py` / `python3 record_ruputer.py` (~102k cycles/frame, ~36 FPS at 3.6864 MHz)
+
+| Action | Ruputer Key |
+| --- | --- |
+| Walk | Up / Down |
+| Turn | Left / Right |
+| Sidestep | Hold **C** + Left / Right |
+| Fire | **B** |
+| Use / Open door | **C** |
+| Toggle automap | **D** |
+| Restart (on game over / win) | **A** / **B** |
+
+---
+
 # DOOM for the Commodore PET 8096
 
 A Doom-style 3D shooter for the Commodore PET / CBM 8096: a 1 MHz 6502, no graphics chip, no bitmap, no custom font.
