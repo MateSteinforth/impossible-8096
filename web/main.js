@@ -1,5 +1,5 @@
-import { Pet8096 } from './pet8096.js';
-import { CrtRenderer } from './crt-gl.js';
+import { Pet8096 } from './pet8096.js?v=3';
+import { CrtRenderer } from './crt-gl.js?v=3';
 
 const START_PC = 0x0424;
 const TITLE_PC = 0x0542;
@@ -92,7 +92,7 @@ async function initAudio() {
   try {
     audioCtx = new AC({ latencyHint: 'interactive' });
     if (audioCtx.audioWorklet) {
-      await audioCtx.audioWorklet.addModule('./audio-worklet.js');
+      await audioCtx.audioWorklet.addModule('./audio-worklet.js?v=3');
       audioNode = new AudioWorkletNode(audioCtx, 'pet-cb2-processor');
       audioNode.connect(audioCtx.destination);
       audioNode.port.postMessage({ type: 'mute', muted: !soundEnabled });
