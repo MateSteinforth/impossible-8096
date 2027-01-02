@@ -547,9 +547,24 @@ export class Pet8096 {
   // Render the last complete CRTC frame (384 x height grayscale 0/255)
   renderBeam(out, charRom, height = 176) {
     if (this.len <= 0) return false;
-    const lines = Math.min(height, this.len);
-    for (let l = 0; l < lines; l++) {
-      const rowOff = l * 384;
+    // Find start of main active display (skipping short post-vsync tail + vertical blank)
+    let first = 0;
+    let run = 0;
+    for (let l = 0; l < this.len; l++) {
+      if (this.don1[l]) {
+        run++;
+        if (run >= 16) {
+          first = l - run + 1;
+          break;
+        }
+      } else {
+        run = 0;
+      }
+    }
+    const lines = Math.min(height, Math.max(0, this.len - first));
+    for (let y = 0; y < lines; y++) {
+      const l = first + y;
+      const rowOff = y * 384;
       if (!this.don1[l]) {
         out.fill(0, rowOff, rowOff + 384);
         continue;
