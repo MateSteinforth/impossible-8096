@@ -31,22 +31,59 @@ FONT_3X5 = {
     'D': (0x1f, 0x11, 0x0e),
     'E': (0x1f, 0x15, 0x11),
     'O': (0x0e, 0x11, 0x0e),
+    'Y': (0x03, 0x1c, 0x03),
+    'L': (0x1f, 0x10, 0x10),
+    'T': (0x01, 0x1f, 0x01),
     '-': (0x04, 0x04, 0x04),
     '!': (0x17, 0x00, 0x00),
 }
 
-# 8x8 1-bit sprites (8 columns of 8-bit masks, bit 0 = top)
+# 8x8 1-bit sprites (8 columns of 8-bit masks, bit 0 = top, bit 7 = bottom)
 # Types: 1=IMP, 2=SOL, 3=BOSS, 4=MED, 5=AMM, 6=KEY, 7=ARM, 8=BAR
 SPRITES_8X8 = {
     0: (0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00),
-    1: (0x24, 0x7e, 0xdb, 0x7e, 0x3c, 0x5a, 0xa5, 0x00),  # IMP (horned)
-    2: (0x00, 0x3c, 0x7e, 0x5a, 0x7e, 0x3c, 0x66, 0x00),  # SOL (helmet)
-    3: (0xe7, 0x7e, 0xff, 0xdb, 0xff, 0x7e, 0xe7, 0x81),  # BOSS (cyber)
+    1: (0x18, 0x99, 0x7a, 0x3c, 0x3c, 0x7a, 0x99, 0x18),  # IMP (horned, eyes, legs)
+    2: (0x00, 0x9c, 0x7a, 0x3e, 0x3e, 0x7a, 0x9c, 0x00),  # SOL (helmeted guard)
+    3: (0xe3, 0x7c, 0xfa, 0x7e, 0x7e, 0xfa, 0x7c, 0xe3),  # BOSS (wide horned cyber)
     4: (0x00, 0x7e, 0x42, 0x5a, 0x5a, 0x42, 0x7e, 0x00),  # MED (+)
-    5: (0x00, 0x78, 0x7c, 0x00, 0x78, 0x7c, 0x00, 0x00),  # AMM (shells)
-    6: (0x00, 0x18, 0x24, 0x18, 0x08, 0x08, 0x18, 0x00),  # KEY
-    7: (0x00, 0x3c, 0x7e, 0x7e, 0x7e, 0x3c, 0x18, 0x00),  # ARM
-    8: (0x00, 0x7e, 0xff, 0xbd, 0xbd, 0xff, 0x7e, 0x00),  # BAR (barrel)
+    5: (0x00, 0x7c, 0x7c, 0x00, 0x7c, 0x7c, 0x00, 0x00),  # AMM (shells)
+    6: (0x00, 0x1c, 0x14, 0x1c, 0x08, 0x28, 0x38, 0x00),  # KEY
+    7: (0x00, 0x3e, 0x7c, 0x78, 0x78, 0x7c, 0x3e, 0x00),  # ARM
+    8: (0x00, 0x7e, 0xdb, 0xdb, 0xdb, 0xdb, 0x7e, 0x00),  # BAR (barrel)
+}
+
+# 16-col x 12-row CBM-style perspective double-barrel shotgun (bit 0 = top y=36, bit 11 = bottom y=47)
+GUN_COLS = (
+    0x0800, 0x0c00, 0x0e00, 0x0fc0, 0x0630, 0x0ffe, 0x0fff, 0x0207,
+    0x0207, 0x0fff, 0x0ffe, 0x0630, 0x0fc0, 0x0e00, 0x0c00, 0x0800,
+)
+
+# 4x7 bold digits + '%' for CBM-style HUD (bit 0 = top, bit 6 = bottom)
+BIG_DIGITS_4X7 = (
+    (0x7f, 0x41, 0x41, 0x7f),  # 0
+    (0x42, 0x7f, 0x7f, 0x40),  # 1
+    (0x79, 0x49, 0x49, 0x4f),  # 2
+    (0x49, 0x49, 0x49, 0x7f),  # 3
+    (0x0f, 0x08, 0x08, 0x7f),  # 4
+    (0x4f, 0x49, 0x49, 0x79),  # 5
+    (0x7f, 0x49, 0x49, 0x79),  # 6
+    (0x01, 0x01, 0x01, 0x7f),  # 7
+    (0x7f, 0x49, 0x49, 0x7f),  # 8
+    (0x4f, 0x49, 0x49, 0x7f),  # 9
+    (0x43, 0x33, 0x66, 0x61),  # 10 = %
+    (0x00, 0x00, 0x00, 0x00),  # 11 = space
+)
+# 16-col x 8-row muzzle flash (bit 0 = y=30, bit 7 = y=37)
+GUN_FLASH = (
+    0x00, 0x10, 0x28, 0x54, 0xee, 0x7c, 0xfe, 0x54,
+    0x54, 0xfe, 0x7c, 0xee, 0x54, 0x28, 0x10, 0x00,
+)
+
+# 8x8 Doomguy faces (8 columns, bit 0 = top)
+FACES_8X8 = {
+    'norm': (0x7e, 0x81, 0xa5, 0xc9, 0xc9, 0xa5, 0x81, 0x7e),
+    'hurt': (0x7e, 0x81, 0x95, 0xd5, 0xd5, 0x95, 0x81, 0x7e),
+    'dead': (0x7e, 0xa5, 0x99, 0xa5, 0xa5, 0x99, 0xa5, 0x7e),
 }
 
 
@@ -86,12 +123,6 @@ def build():
     a.mov_ld_abs24('v_tick', 'd0')
     a.add_imm8_d(1, 'd0')
     a.mov_st_abs24('d0', 'v_tick')
-
-    # Small frame delay loop (~8000 iterations) so movement is smooth on Aurex2
-    a.mov_imm16_d(4000, 'd0')
-    a.label('delay_lp')
-    a.add_imm8_d(-1, 'd0')
-    a.bne('delay_lp')
     a.jmp('main_loop')
 
     # ================================================================
@@ -123,6 +154,19 @@ def build():
     a.mov_st_abs24('d0', 'v_automap')
     a.mov_st_abs24('d0', 'v_gameover')
     a.mov_st_abs24('d0', 'v_won')
+    a.mov_imm16_d(1, 'd0')
+    a.mov_st_abs24('d0', 'v_tick')
+
+    # Zero vertex transform cache stamps
+    a.mov_imm24_a('v_vx_stamp', 'a0')
+    a.mov_imm16_d(0, 'd0')
+    a.mov_imm16_d(len(vs) * 2, 'd1')
+    a.mov_imm16_d(0, 'd2')
+    a.label('init_vx_lp')
+    a.mov_st_idx('d0', 'd2', 'a0')
+    a.add_imm8_d(2, 'd2')
+    a.cmp_dd('d1', 'd2')
+    a.blt('init_vx_lp')
 
     # Copy initial sector floor/ceiling heights into RAM
     a.mov_imm24_a('t_sec_f', 'a0')
@@ -171,18 +215,18 @@ def build():
     a.rts()
 
     # ================================================================
-    # CLEAR FRAMEBUFFER (816 bytes = 408 words)
+    # CLEAR FRAMEBUFFER (816 bytes = 408 words = 51 * 8 words)
     # ================================================================
     a.label('clear_fb')
     a.mov_imm24_a('v_fb', 'a0')
     a.mov_imm16_d(0, 'd0')
-    a.mov_imm16_d(816, 'd1')
-    a.mov_imm16_d(0, 'd2')
+    a.mov_imm16_d(51, 'd1')
     a.label('clr_lp')
-    a.mov_st_idx('d0', 'd2', 'a0')
-    a.add_imm8_d(2, 'd2')
-    a.cmp_dd('d1', 'd2')
-    a.blt('clr_lp')
+    for _ in range(8):
+        a.mov_st_ind('d0', 'a0')
+        a.add_imm8_a(2, 'a0')
+    a.add_imm8_d(-1, 'd1')
+    a.bne('clr_lp')
     a.rts()
 
     # ================================================================
@@ -203,11 +247,12 @@ def build():
     a.mov_imm16_d(0x00, 'd0')
     a.movb_st_abs16('d0', 0x10)
 
-    a.mov_imm16_d(102, 'd1')
+    a.mov_imm16_d(17, 'd1')
     a.label('blit_col')
-    a.movbu_ld_ind('a0', 'd0')
-    a.movb_st_abs16('d0', 0x14)
-    a.add_imm8_a(1, 'a0')
+    for _ in range(6):
+        a.movbu_ld_ind('a0', 'd0')
+        a.movb_st_abs16('d0', 0x14)
+        a.add_imm8_a(1, 'a0')
     a.add_imm8_d(-1, 'd1')
     a.bne('blit_col')
 
@@ -252,17 +297,23 @@ def build():
     a.mov_imm24_a('v_fb', 'a0')
     a.mov_ld_abs24('v_arg_x', 'd0')
     a.add_da('d0', 'a0')  # a0 = v_fb + x
+    a.mov_dd('d2', 'd1')
+    a.mov_imm16_d(102, 'd3')
+    a.mul('d3', 'd1')
+    a.add_da('d1', 'a0')  # a0 = v_fb + x + p0 * 102
+
+    # First iteration is p == p0; track p0 in v_vl_off (or just compare)
+    a.mov_st_abs24('d2', 'v_vl_off')
 
     # d2 = current page p
     a.label('vl_page_lp')
     a.mov_imm16_d(0xff, 'd0')  # d0 = mask
 
     # if p == p0: mask &= (0xff << (y0 & 7))
-    a.mov_ld_abs24('v_arg_y0', 'd1')
-    a.mov_dd('d1', 'd3')
-    a.lsr('d3'); a.lsr('d3'); a.lsr('d3')
+    a.mov_ld_abs24('v_vl_off', 'd3')
     a.cmp_dd('d2', 'd3')
     a.bne('vl_not_p0')
+    a.mov_ld_abs24('v_arg_y0', 'd1')
     a.and_imm16_d(7, 'd1')
     a.mov_imm24_a('t_top_mask', 'a1')
     a.movbu_ld_idx('d1', 'a1', 'd3')
@@ -281,28 +332,55 @@ def build():
     a.and_dd('d3', 'd0')
     a.label('vl_not_p1')
 
-    # offset = p * 102
-    a.mov_dd('d2', 'd1')
-    a.mov_imm16_d(102, 'd3')
-    a.mul('d3', 'd1')  # d1 = p * 102
-    a.movbu_ld_idx('d1', 'a0', 'd3')  # old = fb[p*102 + x]
-
-    # old = (old & ~mask) | (pat & mask)
-    # d3 = old, d0 = mask, d2 = page (preserve d2).
-    a.mov_st_abs24('d1', 'v_vl_off')
+    a.movbu_ld_ind('a0', 'd3')  # old = fb[p*102 + x]
     a.mov_dd('d0', 'd1')
     a.not_d('d1')
     a.and_dd('d1', 'd3')  # d3 = old & ~mask
     a.mov_ld_abs24('v_arg_pat', 'd1')
     a.and_dd('d1', 'd0')  # d0 = pat & mask
     a.or_dd('d0', 'd3')   # d3 = new byte
-    a.mov_ld_abs24('v_vl_off', 'd1')
-    a.movb_st_idx('d3', 'd1', 'a0')
+    a.movb_st_ind('d3', 'a0')
+    a.add_imm8_a(102, 'a0')
 
     a.add_imm8_d(1, 'd2')
     a.mov_ld_abs24('v_vl_p1', 'd3')
     a.cmp_dd('d3', 'd2')
     a.ble('vl_page_lp')
+    a.rts()
+
+    # ================================================================
+    # SET_PX: sets 1 pixel at (v_arg_x, v_arg_y0) in 0..101 x 0..47
+    # Clobbers d0, d1, d2, a0, a1
+    # ================================================================
+    a.label('set_px')
+    a.mov_ld_abs24('v_arg_y0', 'd0')
+    a.cmp_imm8_d(0, 'd0')
+    a.blt('spx_ret')
+    a.cmp_imm8_d(48, 'd0')
+    a.bge('spx_ret')
+    a.mov_ld_abs24('v_arg_x', 'd1')
+    a.cmp_imm8_d(0, 'd1')
+    a.blt('spx_ret')
+    a.cmp_imm8_d(102, 'd1')
+    a.bge('spx_ret')
+    a.bra('spx_go')
+
+    a.label('set_px_inbounds')
+    a.mov_ld_abs24('v_arg_x', 'd1')
+    a.label('spx_go')
+    a.mov_dd('d0', 'd2')
+    a.add_dd('d2', 'd2')  # y * 2
+    a.mov_imm24_a('t_row_off', 'a1')
+    a.mov_ld_idx('d2', 'a1', 'd2')  # (y >> 3) * 102
+    a.add_dd('d1', 'd2')  # + x
+    a.mov_imm24_a('v_fb', 'a0')
+    a.add_da('d2', 'a0')
+    a.mov_imm24_a('t_row_bit', 'a1')
+    a.movbu_ld_idx('d0', 'a1', 'd0')
+    a.movbu_ld_ind('a0', 'd1')
+    a.or_dd('d0', 'd1')
+    a.movb_st_ind('d1', 'a0')
+    a.label('spx_ret')
     a.rts()
 
     # ================================================================
@@ -351,7 +429,7 @@ def build():
     a.and_imm16_d(0x10, 'd1')
     a.beq('inp_no_left')
     a.mov_ld_abs24('v_pa', 'd2')
-    a.add_imm8_d(-6, 'd2')
+    a.add_imm8_d(-4, 'd2')
     a.and_imm16_d(0xff, 'd2')
     a.mov_st_abs24('d2', 'v_pa')
     a.label('inp_no_left')
@@ -360,7 +438,7 @@ def build():
     a.and_imm16_d(0x40, 'd0')
     a.beq('inp_move_fb')
     a.mov_ld_abs24('v_pa', 'd2')
-    a.add_imm8_d(6, 'd2')
+    a.add_imm8_d(4, 'd2')
     a.and_imm16_d(0xff, 'd2')
     a.mov_st_abs24('d2', 'v_pa')
     a.bra('inp_move_fb')
@@ -1119,23 +1197,60 @@ def build():
     a.mov_imm24_a('t_wall_b', 'a0')
     a.mov_ld_idx('d0', 'a0', 'd2')  # vb*2
 
-    # Transform vertex A -> (tx1, tz1)
+    a.mov_st_abs24('d2', 'v_dw_vb2')
+    # Transform vertex A -> (tx1, tz1) with per-frame cache
+    a.mov_imm24_a('v_vx_stamp', 'a0')
+    a.mov_ld_idx('d1', 'a0', 'd0')
+    a.mov_ld_abs24('v_tick', 'd3')
+    a.cmp_dd('d3', 'd0')
+    a.beq('dw_va_hit')
+    a.mov_st_idx('d3', 'd1', 'a0')
+    a.mov_st_abs24('d1', 'v_tmp1')
     a.mov_imm24_a('t_vx', 'a0')
     a.mov_ld_idx('d1', 'a0', 'd0')
     a.mov_imm24_a('t_vy', 'a0')
     a.mov_ld_idx('d1', 'a0', 'd3')
-    a.mov_st_abs24('d2', 'v_dw_vb2')
     a.jsr('xform_pt')  # returns d0=tx, d1=tz
+    a.mov_ld_abs24('v_tmp1', 'd2')
+    a.mov_imm24_a('v_vx_tx', 'a0')
+    a.mov_st_idx('d0', 'd2', 'a0')
+    a.mov_imm24_a('v_vx_tz', 'a0')
+    a.mov_st_idx('d1', 'd2', 'a0')
+    a.bra('dw_va_done')
+    a.label('dw_va_hit')
+    a.mov_imm24_a('v_vx_tx', 'a0')
+    a.mov_ld_idx('d1', 'a0', 'd0')
+    a.mov_imm24_a('v_vx_tz', 'a0')
+    a.mov_ld_idx('d1', 'a0', 'd1')
+    a.label('dw_va_done')
     a.mov_st_abs24('d0', 'v_tx1')
     a.mov_st_abs24('d1', 'v_tz1')
 
-    # Transform vertex B -> (tx2, tz2)
+    # Transform vertex B -> (tx2, tz2) with per-frame cache
     a.mov_ld_abs24('v_dw_vb2', 'd2')
+    a.mov_imm24_a('v_vx_stamp', 'a0')
+    a.mov_ld_idx('d2', 'a0', 'd0')
+    a.mov_ld_abs24('v_tick', 'd3')
+    a.cmp_dd('d3', 'd0')
+    a.beq('dw_vb_hit')
+    a.mov_st_idx('d3', 'd2', 'a0')
     a.mov_imm24_a('t_vx', 'a0')
     a.mov_ld_idx('d2', 'a0', 'd0')
     a.mov_imm24_a('t_vy', 'a0')
     a.mov_ld_idx('d2', 'a0', 'd3')
     a.jsr('xform_pt')
+    a.mov_ld_abs24('v_dw_vb2', 'd2')
+    a.mov_imm24_a('v_vx_tx', 'a0')
+    a.mov_st_idx('d0', 'd2', 'a0')
+    a.mov_imm24_a('v_vx_tz', 'a0')
+    a.mov_st_idx('d1', 'd2', 'a0')
+    a.bra('dw_vb_done')
+    a.label('dw_vb_hit')
+    a.mov_imm24_a('v_vx_tx', 'a0')
+    a.mov_ld_idx('d2', 'a0', 'd0')
+    a.mov_imm24_a('v_vx_tz', 'a0')
+    a.mov_ld_idx('d2', 'a0', 'd1')
+    a.label('dw_vb_done')
     a.mov_st_abs24('d0', 'v_tx2')
     a.mov_st_abs24('d1', 'v_tz2')
 
@@ -1341,16 +1456,49 @@ def build():
     a.mov_st_abs24('d1', 'v_nyf2')
 
     a.label('dw_solid_prep')
-    # dx_span = sx2 - sx1 (> 0)
+    # dx_span = sx2 - sx1 (> 0), t_num = x0 - sx1 (>= 0)
     a.mov_ld_abs24('v_sx2', 'd0')
     a.mov_ld_abs24('v_sx1', 'd1')
     a.sub_dd('d1', 'd0')
     a.mov_st_abs24('d0', 'v_dx_span')
 
-    # Column loop: x = v_x0 .. v_x1 - 1
     a.mov_ld_abs24('v_x0', 'd0')
     a.mov_st_abs24('d0', 'v_col_x')
+    a.sub_dd('d1', 'd0')
+    a.mov_st_abs24('d0', 'v_tnum')
 
+    # Initialize DDA for yc, yf, and (tz if solid else nyc, nyf)
+    a.mov_ld_abs24('v_yc1', 'd2')
+    a.mov_ld_abs24('v_yc2', 'd1')
+    a.mov_imm24_a('v_yc', 'a0')
+    a.jsr('dda_init')
+
+    a.mov_ld_abs24('v_yf1', 'd2')
+    a.mov_ld_abs24('v_yf2', 'd1')
+    a.mov_imm24_a('v_yf', 'a0')
+    a.jsr('dda_init')
+
+    a.mov_ld_abs24('v_nb_sec', 'd0')
+    a.cmp_imm16_d(255, 'd0')
+    a.bne('dw_prep_portal')
+    a.mov_ld_abs24('v_tz1', 'd2')
+    a.mov_ld_abs24('v_tz2', 'd1')
+    a.mov_imm24_a('v_tz', 'a0')
+    a.jsr('dda_init')
+    a.bra('dw_col_lp')
+
+    a.label('dw_prep_portal')
+    a.mov_ld_abs24('v_nyc1', 'd2')
+    a.mov_ld_abs24('v_nyc2', 'd1')
+    a.mov_imm24_a('v_nyc', 'a0')
+    a.jsr('dda_init')
+
+    a.mov_ld_abs24('v_nyf1', 'd2')
+    a.mov_ld_abs24('v_nyf2', 'd1')
+    a.mov_imm24_a('v_nyf', 'a0')
+    a.jsr('dda_init')
+
+    # Column loop: x = v_x0 .. v_x1 - 1
     a.label('dw_col_lp')
     a.mov_ld_abs24('v_col_x', 'd0')
     a.mov_ld_abs24('v_x1', 'd1')
@@ -1371,39 +1519,17 @@ def build():
     a.mov_st_abs24('d1', 'v_yt')
     a.mov_st_abs24('d2', 'v_yb')
 
-    # t_num = x - sx1
-    a.mov_ld_abs24('v_sx1', 'd1')
-    a.sub_dd('d1', 'd0')
-    a.mov_st_abs24('d0', 'v_tnum')
-
-    # Interpolate yc, yf
-    a.mov_ld_abs24('v_yc1', 'd2')
-    a.mov_ld_abs24('v_yc2', 'd1')
-    a.jsr('lerp_y')
-    a.mov_st_abs24('d0', 'v_yc')
-
-    a.mov_ld_abs24('v_yf1', 'd2')
-    a.mov_ld_abs24('v_yf2', 'd1')
-    a.jsr('lerp_y')
-    a.mov_st_abs24('d0', 'v_yf')
-
-    # Draw ceiling: [yt, min(yc, yb)) with 0x00 (or sky)
     a.mov_ld_abs24('v_col_x', 'd0')
     a.mov_st_abs24('d0', 'v_arg_x')
-    a.mov_ld_abs24('v_yt', 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y0')
-    a.mov_ld_abs24('v_yc', 'd0')
-    a.mov_ld_abs24('v_yb', 'd1')
-    a.cmp_dd('d1', 'd0')
-    a.ble('dw_c_ok')
-    a.mov_dd('d1', 'd0')
-    a.label('dw_c_ok')
-    a.mov_st_abs24('d0', 'v_arg_y1')
-    a.mov_imm16_d(0x00, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_pat')
-    a.jsr('vline')
 
-    # Draw floor: [max(yf, yt), yb) with floor stipple
+    # Floor: NUKE acid stipple or sparse CBM perspective dots (fb is already 0x00!)
+    a.mov_ld_abs24('v_cur_sec', 'd0')
+    a.add_dd('d0', 'd0')
+    a.mov_imm24_a('t_sec_k', 'a0')
+    a.mov_ld_idx('d0', 'a0', 'd0')
+    a.cmp_imm8_d(3, 'd0')  # NUKE=3
+    a.bne('dw_floor_dots')
+
     a.mov_ld_abs24('v_yf', 'd0')
     a.mov_ld_abs24('v_yt', 'd1')
     a.cmp_dd('d1', 'd0')
@@ -1413,16 +1539,6 @@ def build():
     a.mov_st_abs24('d0', 'v_arg_y0')
     a.mov_ld_abs24('v_yb', 'd0')
     a.mov_st_abs24('d0', 'v_arg_y1')
-    # Floor pattern: 0x00 for normal, 0xaa/0x55 for nuke!
-    a.mov_ld_abs24('v_cur_sec', 'd0')
-    a.add_dd('d0', 'd0')
-    a.mov_imm24_a('t_sec_k', 'a0')
-    a.mov_ld_idx('d0', 'a0', 'd0')
-    a.cmp_imm8_d(3, 'd0')  # NUKE=3
-    a.beq('dw_nuke_pat')
-    a.mov_imm16_d(0x00, 'd0')
-    a.bra('dw_f_draw')
-    a.label('dw_nuke_pat')
     a.mov_ld_abs24('v_col_x', 'd0')
     a.and_imm16_d(1, 'd0')
     a.beq('dw_nk1')
@@ -1433,6 +1549,26 @@ def build():
     a.label('dw_f_draw')
     a.mov_st_abs24('d0', 'v_arg_pat')
     a.jsr('vline')
+    a.bra('dw_floor_done')
+
+    a.label('dw_floor_dots')
+    # CBM-style perspective floor dot rows (y = 24,28,32,36,40,44) on x % 4 == 0
+    a.mov_ld_abs24('v_col_x', 'd0')
+    a.and_imm16_d(3, 'd0')
+    a.bne('dw_floor_done')
+    a.mov_ld_abs24('v_yf', 'd0')
+    a.mov_ld_abs24('v_yt', 'd1')
+    a.cmp_dd('d1', 'd0')
+    a.bge('dw_fd_y0')
+    a.mov_dd('d1', 'd0')
+    a.label('dw_fd_y0')
+    a.mov_st_abs24('d0', 'v_arg_y0')
+    a.mov_ld_abs24('v_yb', 'd0')
+    a.mov_st_abs24('d0', 'v_arg_y1')
+    a.mov_imm16_d(0x11, 'd0')
+    a.mov_st_abs24('d0', 'v_arg_pat')
+    a.jsr('vline')
+    a.label('dw_floor_done')
 
     # Solid wall or portal?
     a.mov_ld_abs24('v_nb_sec', 'd0')
@@ -1458,17 +1594,19 @@ def build():
     a.label('dw_sw_y1')
     a.mov_st_abs24('d0', 'v_arg_y1')
 
-    # Pattern: solid edge at x==sx1 or x==sx2-1, else dithered pattern
+    # CBM-style walls: solid sun-facing (0xff), barred doors (0x44), or outline-only (0x00 + edges/corners)
     a.jsr('pick_wall_pat')
+    a.mov_ld_abs24('v_arg_pat', 'd0')
+    a.cmp_imm8_d(0, 'd0')
+    a.beq('dw_sw_outline')
     a.jsr('vline')
+    a.label('dw_sw_outline')
 
     # Draw 1px top & bottom outline on solid wall
     a.jsr('draw_wall_edges')
 
-    # Update zbuf[x] = min(zbuf[x], tz_col)
-    a.mov_ld_abs24('v_tz1', 'd2')
-    a.mov_ld_abs24('v_tz2', 'd1')
-    a.jsr('lerp_y')  # d0 = tz_col
+    # Update zbuf[x] = min(zbuf[x], v_tz)
+    a.mov_ld_abs24('v_tz', 'd0')
     a.mov_ld_abs24('v_col_x', 'd1')
     a.add_dd('d1', 'd1')
     a.mov_imm24_a('v_zbuf', 'a0')
@@ -1480,16 +1618,6 @@ def build():
     a.jmp('dw_col_next')
 
     a.label('dw_portal_col')
-    # Interpolate nyc, nyf
-    a.mov_ld_abs24('v_nyc1', 'd2')
-    a.mov_ld_abs24('v_nyc2', 'd1')
-    a.jsr('lerp_y')
-    a.mov_st_abs24('d0', 'v_nyc')
-
-    a.mov_ld_abs24('v_nyf1', 'd2')
-    a.mov_ld_abs24('v_nyf2', 'd1')
-    a.jsr('lerp_y')
-    a.mov_st_abs24('d0', 'v_nyf')
 
     # Upper wall if nyc > yc: [max(yc, yt), min(nyc, yb))
     a.mov_ld_abs24('v_yc', 'd0')
@@ -1509,7 +1637,21 @@ def build():
     a.label('dw_uy1')
     a.mov_st_abs24('d1', 'v_arg_y1')
     a.jsr('pick_wall_pat')
+    a.mov_ld_abs24('v_arg_pat', 'd0')
+    a.cmp_imm8_d(0, 'd0')
+    a.beq('dw_up_edge')
     a.jsr('vline')
+    a.label('dw_up_edge')
+    # 1px outline at nyc if yt <= nyc < yb
+    a.mov_ld_abs24('v_nyc', 'd0')
+    a.mov_ld_abs24('v_yt', 'd1')
+    a.cmp_dd('d1', 'd0')
+    a.blt('dw_no_up')
+    a.mov_ld_abs24('v_yb', 'd1')
+    a.cmp_dd('d1', 'd0')
+    a.bge('dw_no_up')
+    a.mov_st_abs24('d0', 'v_arg_y0')
+    a.jsr('set_px')
     a.label('dw_no_up')
 
     # Lower wall if nyf < yf: [max(nyf, yt), min(yf, yb))
@@ -1530,7 +1672,21 @@ def build():
     a.label('dw_ly1')
     a.mov_st_abs24('d1', 'v_arg_y1')
     a.jsr('pick_wall_pat')
+    a.mov_ld_abs24('v_arg_pat', 'd0')
+    a.cmp_imm8_d(0, 'd0')
+    a.beq('dw_lo_edge')
     a.jsr('vline')
+    a.label('dw_lo_edge')
+    # 1px outline at nyf if yt <= nyf < yb
+    a.mov_ld_abs24('v_nyf', 'd0')
+    a.mov_ld_abs24('v_yt', 'd1')
+    a.cmp_dd('d1', 'd0')
+    a.blt('dw_no_lo')
+    a.mov_ld_abs24('v_yb', 'd1')
+    a.cmp_dd('d1', 'd0')
+    a.bge('dw_no_lo')
+    a.mov_st_abs24('d0', 'v_arg_y0')
+    a.jsr('set_px')
     a.label('dw_no_lo')
 
     # Update ytop[x] = max(yt, nyc, yc), ybot[x] = min(yb, nyf, yf)
@@ -1572,6 +1728,36 @@ def build():
     a.movb_st_idx('d0', 'd2', 'a0')
 
     a.label('dw_col_next')
+    # Advance DDA channels
+    def emit_dda_step(p, lbl_ok):
+        a.mov_ld_abs24(f'{p}', 'd0')
+        a.mov_ld_abs24(f'{p}_sq', 'd1')
+        a.add_dd('d1', 'd0')
+        a.mov_ld_abs24(f'{p}_err', 'd2')
+        a.mov_ld_abs24(f'{p}_sr', 'd1')
+        a.add_dd('d1', 'd2')
+        a.mov_ld_abs24('v_dx_span', 'd1')
+        a.cmp_dd('d1', 'd2')
+        a.blt(lbl_ok)
+        a.sub_dd('d1', 'd2')
+        a.mov_ld_abs24(f'{p}_dir', 'd1')
+        a.add_dd('d1', 'd0')
+        a.label(lbl_ok)
+        a.mov_st_abs24('d0', f'{p}')
+        a.mov_st_abs24('d2', f'{p}_err')
+
+    emit_dda_step('v_yc', 'dda_yc_ok')
+    emit_dda_step('v_yf', 'dda_yf_ok')
+    a.mov_ld_abs24('v_nb_sec', 'd0')
+    a.cmp_imm16_d(255, 'd0')
+    a.bne('dda_step_portal')
+    emit_dda_step('v_tz', 'dda_tz_ok')
+    a.bra('dda_step_done')
+    a.label('dda_step_portal')
+    emit_dda_step('v_nyc', 'dda_nyc_ok')
+    emit_dda_step('v_nyf', 'dda_nyf_ok')
+    a.label('dda_step_done')
+
     a.mov_ld_abs24('v_col_x', 'd0')
     a.add_imm8_d(1, 'd0')
     a.mov_st_abs24('d0', 'v_col_x')
@@ -1613,12 +1799,6 @@ def build():
     a.beq('pwp_edge')
 
     a.mov_ld_abs24('v_w_pat', 'd1')
-    # Alternating checker / stripe by x & 1
-    a.and_imm16_d(1, 'd0')
-    a.beq('pwp_even')
-    a.lsr('d1'); a.lsr('d1'); a.lsr('d1'); a.lsr('d1')
-    a.lsr('d1'); a.lsr('d1'); a.lsr('d1'); a.lsr('d1')
-    a.label('pwp_even')
     a.and_imm16_d(0xff, 'd1')
     a.mov_st_abs24('d1', 'v_arg_pat')
     a.rts()
@@ -1628,7 +1808,7 @@ def build():
     a.rts()
 
     # ================================================================
-    # DRAW_WALL_EDGES: 1px top/bottom border on solid walls
+    # DRAW_WALL_EDGES: fast 1px top/bottom outline on walls using set_px
     # ================================================================
     a.label('draw_wall_edges')
     a.mov_ld_abs24('v_yc', 'd0')
@@ -1638,12 +1818,7 @@ def build():
     a.mov_ld_abs24('v_yb', 'd1')
     a.cmp_dd('d1', 'd0')
     a.bge('dwe_bot')
-    a.mov_st_abs24('d0', 'v_arg_y0')
-    a.add_imm8_d(1, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y1')
-    a.mov_imm16_d(0xff, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_pat')
-    a.jsr('vline')
+    a.jsr('set_px_inbounds')
 
     a.label('dwe_bot')
     a.mov_ld_abs24('v_yf', 'd0')
@@ -1654,27 +1829,76 @@ def build():
     a.mov_ld_abs24('v_yb', 'd1')
     a.cmp_dd('d1', 'd0')
     a.bge('dwe_ret')
-    a.mov_st_abs24('d0', 'v_arg_y0')
-    a.add_imm8_d(1, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y1')
-    a.mov_imm16_d(0xff, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_pat')
-    a.jsr('vline')
+    a.jsr('set_px_inbounds')
     a.label('dwe_ret')
     a.rts()
 
     # ================================================================
-    # LERP_Y: d2 = y1, d1 = y2 -> d0 = y1 + (y2 - y1) * v_tnum / v_dx_span
+    # DDA_INIT: d2 = y1, d1 = y2, a0 = &dda (val, sq, sr, err, dir)
+    # Uses v_tnum, v_dx_span. Clobbers d0-d3, a0.
     # ================================================================
-    a.label('lerp_y')
-    a.mov_st_abs24('d2', 'v_ly_y1')
+    a.label('dda_init')
+    a.mov_st_abs24('d2', 'v_ly_y1')  # save y1
     a.sub_dd('d2', 'd1')  # d1 = y2 - y1
-    a.mov_dd('d1', 'd2')
-    a.mov_ld_abs24('v_tnum', 'd1')
+    a.mov_imm16_d(1, 'd3')  # dir = 1
+    a.cmp_imm8_d(0, 'd1')
+    a.bge('ddai_pos')
+    a.not_d('d1')
+    a.add_imm8_d(1, 'd1')
+    a.mov_imm16_d(-1, 'd3')  # dir = -1
+    a.label('ddai_pos')
+    a.mov_st_abs24('d1', 'v_tmp1')  # abs_dy
+    a.mov_st_abs24('d3', 'v_tmp2')  # dir
+
+    # step_q = abs_dy // dx_span, step_r = abs_dy % dx_span
+    a.mov_imm16_d(0, 'd0')
+    a.mov_d_mdr('d0')
     a.mov_ld_abs24('v_dx_span', 'd0')
-    a.jsr('mul_div_signed')
+    a.divu('d0', 'd1')  # d1 = step_q, MDR = step_r
+    a.mov_mdr_d('d2')   # d2 = step_r
+    a.cmp_imm8_d(0, 'd3')
+    a.bge('ddai_sq_ok')
+    a.not_d('d1')
+    a.add_imm8_d(1, 'd1')
+    a.label('ddai_sq_ok')
+
+    # Store sq at +2, sr at +4, dir at +8
+    a.add_imm8_a(2, 'a0')
+    a.mov_st_ind('d1', 'a0')
+    a.add_imm8_a(2, 'a0')
+    a.mov_st_ind('d2', 'a0')
+    a.add_imm8_a(4, 'a0')
+    a.mov_st_ind('d3', 'a0')
+    a.add_imm8_a(-8, 'a0')  # back to +0
+
+    # Initial val & err at t0 = v_tnum
+    a.mov_ld_abs24('v_tnum', 'd0')
+    a.cmp_imm8_d(0, 'd0')
+    a.bne('ddai_t0_nz')
     a.mov_ld_abs24('v_ly_y1', 'd1')
-    a.add_dd('d1', 'd0')
+    a.mov_imm16_d(0, 'd2')
+    a.bra('ddai_store')
+
+    a.label('ddai_t0_nz')
+    a.mov_ld_abs24('v_tmp1', 'd1')  # abs_dy
+    a.mulu('d0', 'd1')  # MDR:d1 = abs_dy * t0
+    a.mov_ld_abs24('v_dx_span', 'd0')
+    a.divu('d0', 'd1')  # d1 = q0, MDR = err
+    a.mov_mdr_d('d2')   # err
+    a.mov_ld_abs24('v_tmp2', 'd3')  # dir
+    a.mov_ld_abs24('v_ly_y1', 'd0')
+    a.cmp_imm8_d(0, 'd3')
+    a.blt('ddai_sub')
+    a.add_dd('d0', 'd1')  # y1 + q0
+    a.bra('ddai_store')
+    a.label('ddai_sub')
+    a.sub_dd('d1', 'd0')  # d0 = y1 - q0
+    a.mov_dd('d0', 'd1')
+
+    a.label('ddai_store')
+    a.mov_st_ind('d1', 'a0')  # val at +0
+    a.add_imm8_a(6, 'a0')
+    a.mov_st_ind('d2', 'a0')  # err at +6
     a.rts()
 
     # ================================================================
@@ -1826,15 +2050,12 @@ def build():
     a.label('dsp_sz2')
     a.mov_st_abs24('d2', 'v_ds_sz')
 
-    # y0 = 24 - sz/2, y1 = 24 + sz/2
+    # y0 = 24 - sz/2
     a.mov_dd('d2', 'd1')
     a.lsr('d1')
     a.mov_imm16_d(24, 'd0')
     a.sub_dd('d1', 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y0')
-    a.mov_imm16_d(24, 'd0')
-    a.add_dd('d1', 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y1')
+    a.mov_st_abs24('d0', 'v_ds_y0')
 
     # x0 = sx - sz/2, x1 = sx + sz/2
     a.mov_ld_abs24('v_ds_sx', 'd0')
@@ -1844,21 +2065,15 @@ def build():
     a.add_dd('d1', 'd0')
     a.mov_st_abs24('d0', 'v_ds_x1')
 
-    # Sprite pattern based on type
+    # Sprite type * 8
     a.mov_imm24_a('v_things', 'a0')
     a.mov_ld_abs24('v_ds_ptr', 'd0')
     a.add_da('d0', 'a0')
     a.mov_ld_d8(6, 'a0', 'd0')
-    a.mov_imm16_d(0xff, 'd1')
-    a.cmp_imm8_d(1, 'd0')  # IMP
-    a.bne('dsp_t2')
-    a.mov_imm16_d(0x7e, 'd1')
-    a.label('dsp_t2')
-    a.cmp_imm8_d(4, 'd0')  # pickups
-    a.blt('dsp_t3')
-    a.mov_imm16_d(0x3c, 'd1')
-    a.label('dsp_t3')
-    a.mov_st_abs24('d1', 'v_arg_pat')
+    a.add_dd('d0', 'd0')
+    a.add_dd('d0', 'd0')
+    a.add_dd('d0', 'd0')
+    a.mov_st_abs24('d0', 'v_ds_type')
 
     # Draw columns x = max(0, x0) .. min(102, x1) where tz < zbuf[x]
     a.mov_ld_abs24('v_ds_x0', 'd0')
@@ -1871,27 +2086,114 @@ def build():
     a.label('dsp_col_lp')
     a.mov_ld_abs24('v_col_x', 'd0')
     a.cmp_imm8_d(102, 'd0')
-    a.bge('dsp_adv')
+    a.blt('dsp_cx_ok')
+    a.jmp('dsp_adv')
+    a.label('dsp_cx_ok')
     a.mov_ld_abs24('v_ds_x1', 'd1')
     a.cmp_dd('d1', 'd0')
-    a.bge('dsp_adv')
+    a.blt('dsp_x1_ok')
+    a.jmp('dsp_adv')
+    a.label('dsp_x1_ok')
 
     a.add_dd('d0', 'd0')
     a.mov_imm24_a('v_zbuf', 'a0')
     a.mov_ld_idx('d0', 'a0', 'd1')
     a.mov_ld_abs24('v_ttz', 'd2')
     a.cmp_dd('d1', 'd2')
-    a.bge('dsp_col_n')
+    a.blt('dsp_z_ok')
+    a.jmp('dsp_col_n')
+    a.label('dsp_z_ok')
+
+    # sc = ((col_x - ds_x0) * 8) / sz
+    a.mov_ld_abs24('v_col_x', 'd0')
+    a.mov_ld_abs24('v_ds_x0', 'd1')
+    a.sub_dd('d1', 'd0')
+    a.add_dd('d0', 'd0')
+    a.add_dd('d0', 'd0')
+    a.add_dd('d0', 'd0')
+    a.mov_imm16_d(0, 'd2')
+    a.mov_d_mdr('d2')
+    a.mov_ld_abs24('v_ds_sz', 'd1')
+    a.divu('d1', 'd0')
+    a.cmp_imm8_d(7, 'd0')
+    a.ble('dsp_sc_ok')
+    a.mov_imm16_d(7, 'd0')
+    a.label('dsp_sc_ok')
+
+    a.mov_ld_abs24('v_ds_type', 'd1')
+    a.add_dd('d1', 'd0')
+    a.mov_imm24_a('t_sprites', 'a0')
+    a.movbu_ld_idx('d0', 'a0', 'd3')
+    a.cmp_imm8_d(0, 'd3')
+    a.bne('dsp_px_ok')
+    a.jmp('dsp_col_n')
+    a.label('dsp_px_ok')
 
     a.mov_ld_abs24('v_col_x', 'd0')
     a.mov_st_abs24('d0', 'v_arg_x')
+    a.mov_imm16_d(0xff, 'd0')
+    a.mov_st_abs24('d0', 'v_arg_pat')
+
+    # Loop rows r = 0..7 in v_tmp2, mask in v_tmp1
+    a.mov_st_abs24('d3', 'v_tmp1')
+    a.mov_imm16_d(0, 'd0')
+    a.mov_st_abs24('d0', 'v_tmp2')
+
+    a.label('dsp_row_lp')
+    a.mov_ld_abs24('v_tmp1', 'd3')
+    a.cmp_imm8_d(0, 'd3')
+    a.beq('dsp_col_n')
+    a.mov_dd('d3', 'd0')
+    a.lsr('d3')
+    a.mov_st_abs24('d3', 'v_tmp1')
+    a.and_imm16_d(1, 'd0')
+    a.beq('dsp_row_n')
+
+    # ry0 = ds_y0 + (r * sz) >> 3
+    a.mov_ld_abs24('v_tmp2', 'd0')
+    a.mov_ld_abs24('v_ds_sz', 'd1')
+    a.mulu('d1', 'd0')
+    a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
+    a.mov_ld_abs24('v_ds_y0', 'd2')
+    a.add_dd('d2', 'd0')
+    a.mov_st_abs24('d0', 'v_arg_y0')
+
+    # ry1 = ds_y0 + ((r + 1) * sz) >> 3
+    a.mov_ld_abs24('v_tmp2', 'd0')
+    a.add_imm8_d(1, 'd0')
+    a.mov_ld_abs24('v_ds_sz', 'd1')
+    a.mulu('d1', 'd0')
+    a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
+    a.mov_ld_abs24('v_ds_y0', 'd2')
+    a.add_dd('d2', 'd0')
+    a.mov_ld_abs24('v_arg_y0', 'd1')
+    a.cmp_dd('d1', 'd0')
+    a.bgt('dsp_ry1_ok')
+    a.mov_dd('d1', 'd0')
+    a.add_imm8_d(1, 'd0')
+    a.label('dsp_ry1_ok')
+    a.mov_st_abs24('d0', 'v_arg_y1')
+    a.sub_dd('d1', 'd0')
+    a.cmp_imm8_d(1, 'd0')
+    a.bne('dsp_do_vl')
+    a.jsr('set_px')
+    a.bra('dsp_row_n')
+    a.label('dsp_do_vl')
     a.jsr('vline')
+
+    a.label('dsp_row_n')
+    a.mov_ld_abs24('v_tmp2', 'd0')
+    a.add_imm8_d(1, 'd0')
+    a.cmp_imm8_d(8, 'd0')
+    a.bge('dsp_col_n')
+    a.mov_st_abs24('d0', 'v_tmp2')
+    a.bra('dsp_row_lp')
 
     a.label('dsp_col_n')
     a.mov_ld_abs24('v_col_x', 'd0')
     a.add_imm8_d(1, 'd0')
     a.mov_st_abs24('d0', 'v_col_x')
-    a.bra('dsp_col_lp')
+    a.jmp('dsp_col_lp')
 
     a.label('dsp_adv')
     a.mov_ld_abs24('v_ds_ptr', 'd0')
@@ -1900,63 +2202,186 @@ def build():
     a.jmp('dsp_lp')
 
     # ================================================================
-    # DRAW_WEAPON: crisp pistol at bottom center (x=47..55, y=35..47)
+    # DRAW_WEAPON: fast byte-column 16x12 shotgun directly into pages 4 & 5
     # ================================================================
     a.label('draw_weapon')
-    a.mov_imm16_d(48, 'd0')
-    a.mov_st_abs24('d0', 'v_col_x')
-    a.label('dwep_lp')
-    a.mov_ld_abs24('v_col_x', 'd0')
-    a.cmp_imm8_d(54, 'd0')
-    a.bge('dwep_flash')
-    a.mov_st_abs24('d0', 'v_arg_x')
-    a.mov_imm16_d(38, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y0')
-    a.mov_imm16_d(48, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y1')
-    a.mov_imm16_d(0xff, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_pat')
-    a.jsr('vline')
-    a.mov_ld_abs24('v_col_x', 'd0')
-    a.add_imm8_d(1, 'd0')
-    a.mov_st_abs24('d0', 'v_col_x')
-    a.bra('dwep_lp')
+    a.mov_imm16_d(43, 'd2')  # gx0
+    a.mov_imm16_d(36, 'd3')  # gy0
+    a.mov_ld_abs24('v_keys', 'd0')
+    a.and_imm16_d(0xf0, 'd0')
+    a.beq('dwep_nobob')
+    a.mov_ld_abs24('v_tick', 'd0')
+    a.lsr('d0')
+    a.and_imm16_d(1, 'd0')
+    a.add_dd('d0', 'd3')
+    a.mov_ld_abs24('v_tick', 'd0')
+    a.lsr('d0'); a.lsr('d0')
+    a.and_imm16_d(1, 'd0')
+    a.add_dd('d0', 'd2')
+    a.label('dwep_nobob')
+    a.mov_ld_abs24('v_fire_t', 'd0')
+    a.lsr('d0')
+    a.add_dd('d0', 'd3')
+    # shift = gy0 - 32 (4..8)
+    a.add_imm8_d(-32, 'd3')
+    a.mov_st_abs24('d2', 'v_tmp1')  # gx0
+    a.mov_st_abs24('d3', 'v_tmp2')  # shift
 
-    a.label('dwep_flash')
+    a.mov_imm24_a('t_gun', 'a0')
+    a.mov_imm24_a('v_fb', 'a1')
+    a.add_imm16_a(4 * 102, 'a1')
+    a.add_da('d2', 'a1')  # a1 = v_fb + 4*102 + gx0
+
+    a.mov_imm16_d(0, 'd2')  # byte offset 0..30 (step 2)
+    a.label('dwep_col_lp')
+    a.mov_ld_idx('d2', 'a0', 'd0')  # 12-bit column mask
+    a.mov_ld_abs24('v_tmp2', 'd1')  # shift count
+    a.label('dwep_sh_lp')
+    a.cmp_imm8_d(0, 'd1')
+    a.beq('dwep_sh_done')
+    a.add_dd('d0', 'd0')
+    a.add_imm8_d(-1, 'd1')
+    a.bra('dwep_sh_lp')
+    a.label('dwep_sh_done')
+    # low byte -> page 4
+    a.movbu_ld_ind('a1', 'd3')
+    a.or_dd('d0', 'd3')
+    a.movb_st_ind('d3', 'a1')
+    # high byte -> page 5 (a1 + 102)
+    a.lsr('d0'); a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
+    a.lsr('d0'); a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
+    a.add_imm16_a(102, 'a1')
+    a.movbu_ld_ind('a1', 'd3')
+    a.or_dd('d0', 'd3')
+    a.movb_st_ind('d3', 'a1')
+    a.add_imm16_a(-101, 'a1')  # next column on page 4 (-102 + 1)
+
+    a.add_imm8_d(2, 'd2')
+    a.cmp_imm8_d(32, 'd2')
+    a.blt('dwep_col_lp')
+
+    # Muzzle flash if v_fire_t > 2 (y=30..37: << 6 into page 3 bits 6..7 and page 4 bits 0..5)
     a.mov_ld_abs24('v_fire_t', 'd0')
     a.cmp_imm8_d(2, 'd0')
     a.ble('dwep_ret')
-    a.mov_imm16_d(50, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_x')
-    a.mov_imm16_d(32, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y0')
-    a.mov_imm16_d(38, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y1')
-    a.mov_imm16_d(0xaa, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_pat')
-    a.jsr('vline')
-    a.mov_imm16_d(51, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_x')
-    a.jsr('vline')
+
+    a.mov_imm24_a('t_gun_flash', 'a0')
+    a.mov_imm24_a('v_fb', 'a1')
+    a.add_imm16_a(3 * 102, 'a1')
+    a.mov_ld_abs24('v_tmp1', 'd1')
+    a.add_da('d1', 'a1')
+    a.mov_imm16_d(0, 'd2')
+    a.label('dwep_fl_lp')
+    a.movbu_ld_idx('d2', 'a0', 'd0')
+    a.add_dd('d0', 'd0'); a.add_dd('d0', 'd0'); a.add_dd('d0', 'd0')
+    a.add_dd('d0', 'd0'); a.add_dd('d0', 'd0'); a.add_dd('d0', 'd0')
+    a.movbu_ld_ind('a1', 'd3')
+    a.or_dd('d0', 'd3')
+    a.movb_st_ind('d3', 'a1')
+    a.lsr('d0'); a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
+    a.lsr('d0'); a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
+    a.add_imm16_a(102, 'a1')
+    a.movbu_ld_ind('a1', 'd3')
+    a.or_dd('d0', 'd3')
+    a.movb_st_ind('d3', 'a1')
+    a.add_imm16_a(-101, 'a1')
+    a.add_imm8_d(1, 'd2')
+    a.cmp_imm8_d(16, 'd2')
+    a.blt('dwep_fl_lp')
     a.label('dwep_ret')
     a.rts()
 
     # ================================================================
-    # RENDER_MAP: 102x48 automap centered on player
+    # DRAW_LINE: Bresenham from (v_dl_x0, v_dl_y0) to (v_dl_x1, v_dl_y1)
+    # ================================================================
+    a.label('draw_line')
+    # dx = abs(x1 - x0), sx = 1 if x0 < x1 else -1
+    a.mov_ld_abs24('v_dl_x1', 'd0')
+    a.mov_ld_abs24('v_dl_x0', 'd1')
+    a.sub_dd('d1', 'd0')
+    a.mov_imm16_d(1, 'd2')
+    a.cmp_imm8_d(0, 'd0')
+    a.bge('dl_dx_pos')
+    a.not_d('d0'); a.add_imm8_d(1, 'd0')
+    a.mov_imm16_d(-1, 'd2')
+    a.label('dl_dx_pos')
+    a.mov_st_abs24('d0', 'v_dl_dx')
+    a.mov_st_abs24('d2', 'v_dl_sx')
+
+    # dy = -abs(y1 - y0), sy = 1 if y0 < y1 else -1
+    a.mov_ld_abs24('v_dl_y1', 'd0')
+    a.mov_ld_abs24('v_dl_y0', 'd1')
+    a.sub_dd('d1', 'd0')
+    a.mov_imm16_d(1, 'd2')
+    a.cmp_imm8_d(0, 'd0')
+    a.bge('dl_dy_pos')
+    a.mov_imm16_d(-1, 'd2')
+    a.bra('dl_dy_neg')
+    a.label('dl_dy_pos')
+    a.not_d('d0'); a.add_imm8_d(1, 'd0')
+    a.label('dl_dy_neg')
+    a.mov_st_abs24('d0', 'v_dl_dy')
+    a.mov_st_abs24('d2', 'v_dl_sy')
+
+    # err = dx + dy
+    a.mov_ld_abs24('v_dl_dx', 'd1')
+    a.add_dd('d1', 'd0')
+    a.mov_st_abs24('d0', 'v_dl_err')
+
+    a.label('dl_lp')
+    a.mov_ld_abs24('v_dl_x0', 'd0')
+    a.mov_st_abs24('d0', 'v_arg_x')
+    a.mov_ld_abs24('v_dl_y0', 'd0')
+    a.mov_st_abs24('d0', 'v_arg_y0')
+    a.jsr('set_px')
+
+    a.mov_ld_abs24('v_dl_x0', 'd0')
+    a.mov_ld_abs24('v_dl_x1', 'd1')
+    a.cmp_dd('d1', 'd0')
+    a.bne('dl_step')
+    a.mov_ld_abs24('v_dl_y0', 'd0')
+    a.mov_ld_abs24('v_dl_y1', 'd1')
+    a.cmp_dd('d1', 'd0')
+    a.beq('dl_ret')
+
+    a.label('dl_step')
+    a.mov_ld_abs24('v_dl_err', 'd2')
+    a.add_dd('d2', 'd2')  # e2 = 2 * err
+
+    # if e2 >= dy: err += dy; x0 += sx
+    a.mov_ld_abs24('v_dl_dy', 'd0')
+    a.cmp_dd('d0', 'd2')
+    a.blt('dl_no_x')
+    a.mov_ld_abs24('v_dl_err', 'd1')
+    a.add_dd('d0', 'd1')
+    a.mov_st_abs24('d1', 'v_dl_err')
+    a.mov_ld_abs24('v_dl_x0', 'd0')
+    a.mov_ld_abs24('v_dl_sx', 'd1')
+    a.add_dd('d1', 'd0')
+    a.mov_st_abs24('d0', 'v_dl_x0')
+    a.label('dl_no_x')
+
+    # if e2 <= dx: err += dx; y0 += sy
+    a.mov_ld_abs24('v_dl_dx', 'd0')
+    a.cmp_dd('d0', 'd2')
+    a.ble('dl_do_y')
+    a.jmp('dl_lp')
+    a.label('dl_do_y')
+    a.mov_ld_abs24('v_dl_err', 'd1')
+    a.add_dd('d0', 'd1')
+    a.mov_st_abs24('d1', 'v_dl_err')
+    a.mov_ld_abs24('v_dl_y0', 'd0')
+    a.mov_ld_abs24('v_dl_sy', 'd1')
+    a.add_dd('d1', 'd0')
+    a.mov_st_abs24('d0', 'v_dl_y0')
+    a.jmp('dl_lp')
+    a.label('dl_ret')
+    a.rts()
+
+    # ================================================================
+    # RENDER_MAP: 102x48 wall-line automap centered on player
     # ================================================================
     a.label('render_map')
-    # Draw crosshair at center (51, 24)
-    a.mov_imm16_d(51, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_x')
-    a.mov_imm16_d(22, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y0')
-    a.mov_imm16_d(27, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_y1')
-    a.mov_imm16_d(0xff, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_pat')
-    a.jsr('vline')
-
-    # Plot each vertex relative to player (1 unit = 1 pixel)
     a.mov_ld_abs24('v_px', 'd0')
     a.lsr('d0'); a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
     a.lsr('d0'); a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
@@ -1966,50 +2391,112 @@ def build():
     a.lsr('d0'); a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
     a.mov_st_abs24('d0', 'v_cam_py')
 
+    # Player arrow from (51, 24)
+    a.mov_imm16_d(51, 'd0')
+    a.mov_st_abs24('d0', 'v_dl_x0')
+    a.mov_imm16_d(24, 'd0')
+    a.mov_st_abs24('d0', 'v_dl_y0')
+    a.mov_ld_abs24('v_pa', 'd0')
+    a.add_dd('d0', 'd0')
+    a.mov_imm24_a('t_cos', 'a0')
+    a.mov_ld_idx('d0', 'a0', 'd1')
+    a.asr('d1'); a.asr('d1'); a.asr('d1'); a.asr('d1')
+    a.asr('d1'); a.asr('d1')  # cos*4 >> 8 = cos >> 6
+    a.add_imm8_d(51, 'd1')
+    a.mov_st_abs24('d1', 'v_dl_x1')
+    a.mov_imm24_a('t_sin', 'a0')
+    a.mov_ld_idx('d0', 'a0', 'd1')
+    a.asr('d1'); a.asr('d1'); a.asr('d1'); a.asr('d1')
+    a.asr('d1'); a.asr('d1')
+    a.add_imm8_d(24, 'd1')
+    a.mov_st_abs24('d1', 'v_dl_y1')
+    a.jsr('draw_line')
+
+    # Loop over all walls w = 0..len(W)-1
     a.mov_imm16_d(0, 'd3')
     a.label('rm_lp')
     a.mov_dd('d3', 'd0')
     a.add_dd('d0', 'd0')
+
+    a.mov_imm24_a('t_wall_a', 'a0')
+    a.mov_ld_idx('d0', 'a0', 'd1')  # va*2
     a.mov_imm24_a('t_vx', 'a0')
-    a.mov_ld_idx('d0', 'a0', 'd1')
-    a.asr('d1'); a.asr('d1'); a.asr('d1'); a.asr('d1')
-    a.mov_ld_abs24('v_cam_px', 'd2')
-    a.sub_dd('d2', 'd1')
-    a.add_imm8_d(51, 'd1')
-    a.cmp_imm8_d(0, 'd1')
-    a.blt('rm_next')
-    a.cmp_imm8_d(102, 'd1')
-    a.bge('rm_next')
+    a.mov_ld_idx('d1', 'a0', 'd2')
+    a.asr('d2'); a.asr('d2'); a.asr('d2'); a.asr('d2')
+    a.mov_ld_abs24('v_cam_px', 'd0')
+    a.sub_dd('d0', 'd2')
+    a.add_imm8_d(51, 'd2')
+    a.mov_st_abs24('d2', 'v_dl_x0')
 
     a.mov_imm24_a('t_vy', 'a0')
-    a.mov_ld_idx('d0', 'a0', 'd2')
+    a.mov_ld_idx('d1', 'a0', 'd2')
     a.asr('d2'); a.asr('d2'); a.asr('d2'); a.asr('d2')
     a.mov_ld_abs24('v_cam_py', 'd0')
     a.sub_dd('d0', 'd2')
     a.add_imm8_d(24, 'd2')
-    a.cmp_imm8_d(0, 'd2')
+    a.mov_st_abs24('d2', 'v_dl_y0')
+
+    a.mov_dd('d3', 'd0')
+    a.add_dd('d0', 'd0')
+    a.mov_imm24_a('t_wall_b', 'a0')
+    a.mov_ld_idx('d0', 'a0', 'd1')  # vb*2
+    a.mov_imm24_a('t_vx', 'a0')
+    a.mov_ld_idx('d1', 'a0', 'd2')
+    a.asr('d2'); a.asr('d2'); a.asr('d2'); a.asr('d2')
+    a.mov_ld_abs24('v_cam_px', 'd0')
+    a.sub_dd('d0', 'd2')
+    a.add_imm8_d(51, 'd2')
+    a.mov_st_abs24('d2', 'v_dl_x1')
+
+    a.mov_imm24_a('t_vy', 'a0')
+    a.mov_ld_idx('d1', 'a0', 'd2')
+    a.asr('d2'); a.asr('d2'); a.asr('d2'); a.asr('d2')
+    a.mov_ld_abs24('v_cam_py', 'd0')
+    a.sub_dd('d0', 'd2')
+    a.add_imm8_d(24, 'd2')
+    a.mov_st_abs24('d2', 'v_dl_y1')
+
+    # Bounding-box cull against [0..101] x [0..47]
+    a.mov_ld_abs24('v_dl_x0', 'd0')
+    a.mov_ld_abs24('v_dl_x1', 'd1')
+    a.cmp_imm8_d(0, 'd0')
+    a.bge('rm_cx1')
+    a.cmp_imm8_d(0, 'd1')
     a.blt('rm_next')
-    a.cmp_imm8_d(48, 'd2')
+    a.label('rm_cx1')
+    a.cmp_imm8_d(102, 'd0')
+    a.blt('rm_cy0')
+    a.cmp_imm8_d(102, 'd1')
+    a.bge('rm_next')
+    a.label('rm_cy0')
+    a.mov_ld_abs24('v_dl_y0', 'd0')
+    a.mov_ld_abs24('v_dl_y1', 'd1')
+    a.cmp_imm8_d(0, 'd0')
+    a.bge('rm_cy1')
+    a.cmp_imm8_d(0, 'd1')
+    a.blt('rm_next')
+    a.label('rm_cy1')
+    a.cmp_imm8_d(48, 'd0')
+    a.blt('rm_draw')
+    a.cmp_imm8_d(48, 'd1')
     a.bge('rm_next')
 
+    a.label('rm_draw')
     a.mov_st_abs24('d3', 'v_tmp1')
-    a.mov_st_abs24('d1', 'v_arg_x')
-    a.mov_st_abs24('d2', 'v_arg_y0')
-    a.add_imm8_d(1, 'd2')
-    a.mov_st_abs24('d2', 'v_arg_y1')
-    a.mov_imm16_d(0xff, 'd0')
-    a.mov_st_abs24('d0', 'v_arg_pat')
-    a.jsr('vline')
+    a.jsr('draw_line')
     a.mov_ld_abs24('v_tmp1', 'd3')
 
     a.label('rm_next')
     a.add_imm8_d(1, 'd3')
-    a.cmp_imm8_d(len(vs), 'd3')
-    a.blt('rm_lp')
+    a.cmp_imm16_d(len(W), 'd3')
+    a.bge('rm_done')
+    a.jmp('rm_lp')
+    a.label('rm_done')
     a.rts()
 
     # ================================================================
-    # DRAW_HUD: bottom 102x16 (pages 6 and 7)
+    # DRAW_HUD: CBM-style bottom 102x16 status bar (pages 6 and 7)
+    # AMMO (0..20) | HEALTH (22..45) | FACE (47..55) | ARMOR (57..80) | KEY (82..101)
     # ================================================================
     a.label('draw_hud')
     # Top border line on page 6 (bit 0 = 0x01)
@@ -2023,37 +2510,116 @@ def build():
     a.cmp_imm8_d(102, 'd1')
     a.blt('hud_line_lp')
 
-    # Draw HP at x=4, AMMO at x=36, ARMOR at x=72, KEY at x=94
-    a.mov_ld_abs24('v_hp', 'd0')
-    a.mov_imm16_d(4, 'd1')
+    # Blit pre-packed labels + '%' onto page 7 & page 6
+    a.mov_imm24_a('t_hud_labels', 'a0')
+    a.mov_imm24_a('v_fb', 'a1')
+    a.add_imm16_a(7 * 102, 'a1')
+    a.mov_imm16_d(0, 'd1')
+    a.label('hud_lbl_lp')
+    a.movbu_ld_idx('d1', 'a0', 'd0')
+    a.movb_st_idx('d0', 'd1', 'a1')
+    a.add_imm8_d(1, 'd1')
+    a.cmp_imm8_d(102, 'd1')
+    a.blt('hud_lbl_lp')
+
+    # Vertical dividers at x = 21, 46, 56, 81 on pages 6 & 7
+    a.mov_imm16_d(0xff, 'd0')
+    for dx in (21, 46, 56, 81):
+        a.mov_imm24_a('v_fb', 'a0')
+        a.add_imm16_a(6 * 102 + dx, 'a0')
+        a.movb_st_ind('d0', 'a0')
+        a.add_imm16_a(102, 'a0')
+        a.movb_st_ind('d0', 'a0')
+
+    # '%' signs on page 6 at x=39 (HEALTH) and x=75 (ARMOR)
+    a.mov_imm16_d(10, 'd0')
+    a.mov_imm16_d(39, 'd1')
+    a.mov_st_abs24('d1', 'v_hn_x')
+    a.jsr('hud_digit')
+    a.mov_imm16_d(10, 'd0')
+    a.mov_imm16_d(75, 'd1')
+    a.mov_st_abs24('d1', 'v_hn_x')
+    a.jsr('hud_digit')
+
+    # Bold 4x7 numbers on page 6: AMMO at x=3, HEALTH at x=23, ARMOR at x=59
+    a.mov_ld_abs24('v_ammo', 'd0')
+    a.mov_imm16_d(3, 'd1')
     a.jsr('hud_num3')
 
-    a.mov_ld_abs24('v_ammo', 'd0')
-    a.mov_imm16_d(36, 'd1')
+    a.mov_ld_abs24('v_hp', 'd0')
+    a.mov_imm16_d(23, 'd1')
     a.jsr('hud_num3')
 
     a.mov_ld_abs24('v_armor', 'd0')
-    a.mov_imm16_d(72, 'd1')
+    a.mov_imm16_d(59, 'd1')
     a.jsr('hud_num3')
 
-    # Key indicator
+    # Doomguy 8x8 face at x=47..54, y=52..59 (page 6 << 4, page 7 >> 4)
+    a.mov_imm16_d(0, 'd2')  # norm
+    a.mov_ld_abs24('v_hp', 'd0')
+    a.cmp_imm8_d(0, 'd0')
+    a.bgt('hud_f_alive')
+    a.mov_imm16_d(16, 'd2')  # dead
+    a.bra('hud_f_draw')
+    a.label('hud_f_alive')
+    a.mov_ld_abs24('v_hurt_t', 'd0')
+    a.cmp_imm8_d(0, 'd0')
+    a.beq('hud_f_draw')
+    a.mov_imm16_d(8, 'd2')  # hurt
+    a.label('hud_f_draw')
+
+    a.mov_imm24_a('t_faces', 'a0')
+    a.add_da('d2', 'a0')
+    a.mov_imm24_a('v_fb', 'a1')
+    a.add_imm16_a(6 * 102 + 47, 'a1')
+    a.mov_imm16_d(0, 'd1')
+    a.label('hud_f_lp')
+    a.movbu_ld_idx('d1', 'a0', 'd0')
+    a.mov_dd('d0', 'd2')
+    a.add_dd('d2', 'd2'); a.add_dd('d2', 'd2'); a.add_dd('d2', 'd2'); a.add_dd('d2', 'd2')
+    a.and_imm16_d(0xf0, 'd2')
+    a.movbu_ld_idx('d1', 'a1', 'd3')
+    a.or_dd('d2', 'd3')
+    a.movb_st_idx('d3', 'd1', 'a1')
+
+    a.lsr('d0'); a.lsr('d0'); a.lsr('d0'); a.lsr('d0')
+    a.mov_dd('d1', 'd2')
+    a.add_imm8_d(102, 'd2')
+    a.movbu_ld_idx('d2', 'a1', 'd3')
+    a.or_dd('d0', 'd3')
+    a.movb_st_idx('d3', 'd2', 'a1')
+
+    a.add_imm8_d(1, 'd1')
+    a.cmp_imm8_d(8, 'd1')
+    a.blt('hud_f_lp')
+
+    # Key icon (SPRITES_8X8[6]) at x=88..95, page 6 (above KEY label)
     a.mov_ld_abs24('v_haskey', 'd0')
     a.cmp_imm8_d(0, 'd0')
     a.beq('hud_done')
-    a.mov_imm24_a('v_fb', 'a0')
-    a.add_imm16_a(7 * 102 + 94, 'a0')
-    a.mov_imm16_d(0x3e, 'd0')
-    a.movb_st_ind('d0', 'a0')
-    a.add_imm8_a(1, 'a0')
-    a.mov_imm16_d(0x2a, 'd0')
-    a.movb_st_ind('d0', 'a0')
+    a.mov_imm24_a('t_sprites', 'a0')
+    a.add_imm8_a(6 * 8, 'a0')
+    a.mov_imm24_a('v_fb', 'a1')
+    a.add_imm16_a(6 * 102 + 88, 'a1')
+    a.mov_imm16_d(0, 'd1')
+    a.label('hud_key_lp')
+    a.movbu_ld_idx('d1', 'a0', 'd0')
+    a.add_dd('d0', 'd0')  # << 1 below top border line
+    a.movbu_ld_idx('d1', 'a1', 'd2')
+    a.or_dd('d2', 'd0')
+    a.movb_st_idx('d0', 'd1', 'a1')
+    a.add_imm8_d(1, 'd1')
+    a.cmp_imm8_d(8, 'd1')
+    a.blt('hud_key_lp')
 
     a.label('hud_done')
     a.rts()
 
-    # HUD_NUM3: d0 = value (0..999), d1 = x on page 7
+    # HUD_NUM3: d0 = value (0..999), d1 = x on page 6 (4x7 bold digits, leading zero suppressed)
     a.label('hud_num3')
     a.mov_st_abs24('d1', 'v_hn_x')
+    a.mov_imm16_d(0, 'd3')
+    a.mov_st_abs24('d3', 'v_tmp1')  # non-zero seen flag
     # Hundreds
     a.mov_imm16_d(0, 'd2')
     a.mov_d_mdr('d2')
@@ -2061,10 +2627,18 @@ def build():
     a.divu('d2', 'd0')  # d0 = hundreds, MDR = rem
     a.mov_mdr_d('d3')
     a.mov_st_abs24('d3', 'v_hn_rem')
+    a.cmp_imm8_d(0, 'd0')
+    a.bne('hn_h_nz')
+    a.mov_imm16_d(11, 'd0')  # space
+    a.bra('hn_h_dr')
+    a.label('hn_h_nz')
+    a.mov_imm16_d(1, 'd3')
+    a.mov_st_abs24('d3', 'v_tmp1')
+    a.label('hn_h_dr')
     a.jsr('hud_digit')
 
     a.mov_ld_abs24('v_hn_x', 'd1')
-    a.add_imm8_d(4, 'd1')
+    a.add_imm8_d(5, 'd1')
     a.mov_st_abs24('d1', 'v_hn_x')
     a.mov_ld_abs24('v_hn_rem', 'd0')
     a.mov_imm16_d(0, 'd2')
@@ -2073,36 +2647,40 @@ def build():
     a.divu('d2', 'd0')
     a.mov_mdr_d('d3')
     a.mov_st_abs24('d3', 'v_hn_rem')
+    a.cmp_imm8_d(0, 'd0')
+    a.bne('hn_t_dr')
+    a.mov_ld_abs24('v_tmp1', 'd3')
+    a.cmp_imm8_d(0, 'd3')
+    a.bne('hn_t_dr')
+    a.mov_imm16_d(11, 'd0')  # space
+    a.label('hn_t_dr')
     a.jsr('hud_digit')
 
     a.mov_ld_abs24('v_hn_x', 'd1')
-    a.add_imm8_d(4, 'd1')
+    a.add_imm8_d(5, 'd1')
     a.mov_st_abs24('d1', 'v_hn_x')
     a.mov_ld_abs24('v_hn_rem', 'd0')
     a.jsr('hud_digit')
     a.rts()
 
-    # HUD_DIGIT: d0 = 0..9, writes 3 bytes at page 7 + v_hn_x
+    # HUD_DIGIT: d0 = 0..11, ORs 4 bytes onto page 6 + v_hn_x
     a.label('hud_digit')
-    a.mov_dd('d0', 'd2')
     a.add_dd('d0', 'd0')
-    a.add_dd('d2', 'd0')  # d0 = digit * 3
+    a.add_dd('d0', 'd0')  # d0 = digit * 4
     a.mov_imm24_a('t_digits', 'a0')
     a.add_da('d0', 'a0')
 
     a.mov_imm24_a('v_fb', 'a1')
-    a.add_imm16_a(7 * 102, 'a1')
+    a.add_imm16_a(6 * 102, 'a1')
     a.mov_ld_abs24('v_hn_x', 'd1')
     a.add_da('d1', 'a1')
 
-    a.movbu_ld_ind('a0', 'd0')
-    a.movb_st_ind('d0', 'a1')
-    a.add_imm8_a(1, 'a0'); a.add_imm8_a(1, 'a1')
-    a.movbu_ld_ind('a0', 'd0')
-    a.movb_st_ind('d0', 'a1')
-    a.add_imm8_a(1, 'a0'); a.add_imm8_a(1, 'a1')
-    a.movbu_ld_ind('a0', 'd0')
-    a.movb_st_ind('d0', 'a1')
+    for _ in range(4):
+        a.movbu_ld_ind('a0', 'd0')
+        a.movbu_ld_ind('a1', 'd1')
+        a.or_dd('d1', 'd0')
+        a.movb_st_ind('d0', 'a1')
+        a.add_imm8_a(1, 'a0'); a.add_imm8_a(1, 'a1')
     a.rts()
 
     # ================================================================
@@ -2158,19 +2736,15 @@ def build():
         a.emit16(w['n'])
 
     a.label('t_wall_pat')
-    # Texture patterns (even_col_byte | (odd_col_byte << 8))
-    pats = [
-        (0xaa, 0x55),  # TILE: 50% dither
-        (0x88, 0x22),  # BRICK: 25% brick stipple
-        (0xcc, 0x00),  # PANEL: vertical ribs
-        (0xff, 0xaa),  # DOOR: heavy vertical bars
-    ]
+    # CBM-style wall patterns: sun-facing = solid (0xff), door = barred (0x44), else outline-only (0x00)
     for w in W:
-        e, o = pats[w['t'] % 4]
-        # Sun-facing shading: if nx > 0.3, brighter/lighter
-        if w['nx'] > 0.3:
-            e, o = (e & 0x55, o & 0x55)
-        a.emit16(e | (o << 8))
+        if w['t'] == 3:  # DOOR
+            pat = 0x44
+        elif w['nx'] > 0.3:  # Sun-facing
+            pat = 0xff
+        else:
+            pat = 0x00
+        a.emit16(pat)
 
     a.label('t_things_init')
     for t, x, y in THINGS:
@@ -2193,9 +2767,52 @@ def build():
     for i in range(8):
         a.emit8(0xff >> (7 - i))
 
+    a.label('t_bit')
+    for i in range(8):
+        a.emit8(1 << i)
+
+    a.align(2)
+    a.label('t_row_off')
+    for y in range(48):
+        a.emit16((y >> 3) * 102)
+
+    a.label('t_row_bit')
+    for y in range(48):
+        a.emit8(1 << (y & 7))
+
+    a.label('t_sprites')
+    for tid in range(9):
+        for b in SPRITES_8X8[tid]:
+            a.emit8(b)
+
+    a.label('t_gun')
+    for col in GUN_COLS:
+        a.emit16(col)
+
+    a.label('t_gun_flash')
+    for col in GUN_FLASH:
+        a.emit8(col)
+
+    a.label('t_faces')
+    for name in ('norm', 'hurt', 'dead'):
+        for b in FACES_8X8[name]:
+            a.emit8(b)
+
+    a.label('t_hud_labels')
+    lbl_row = [0] * 102
+    for text, x0 in (('AMMO', 3), ('HEALTH', 23), ('ARMOR', 59), ('KEY', 86)):
+        x = x0
+        for ch in text:
+            for b in FONT_3X5[ch]:
+                lbl_row[x] = (b << 3) & 0xff
+                x += 1
+            x += 1
+    for b in lbl_row:
+        a.emit8(b)
+
     a.label('t_digits')
-    for ch in '0123456789':
-        for b in FONT_3X5[ch]:
+    for glyph in BIG_DIGITS_4X7:
+        for b in glyph:
             a.emit8((b << 1) & 0xff)
 
     # ================================================================
@@ -2219,8 +2836,14 @@ def build():
         'v_dh_c', 'v_dh_f', 'v_dh_nc', 'v_dh_nf',
         'v_yc1', 'v_yc2', 'v_yf1', 'v_yf2', 'v_nyc1', 'v_nyc2', 'v_nyf1', 'v_nyf2',
         'v_nb_sec', 'v_w_pat', 'v_dx_span', 'v_col_x', 'v_yt', 'v_yb',
-        'v_tnum', 'v_yc', 'v_yf', 'v_nyc', 'v_nyf', 'v_ly_y1',
-        'v_ds_cnt', 'v_ds_sx', 'v_ds_sz', 'v_ds_x0', 'v_ds_x1',
+        'v_tnum', 'v_ly_y1',
+        'v_yc', 'v_yc_sq', 'v_yc_sr', 'v_yc_err', 'v_yc_dir',
+        'v_yf', 'v_yf_sq', 'v_yf_sr', 'v_yf_err', 'v_yf_dir',
+        'v_nyc', 'v_nyc_sq', 'v_nyc_sr', 'v_nyc_err', 'v_nyc_dir',
+        'v_nyf', 'v_nyf_sq', 'v_nyf_sr', 'v_nyf_err', 'v_nyf_dir',
+        'v_tz', 'v_tz_sq', 'v_tz_sr', 'v_tz_err', 'v_tz_dir',
+        'v_ds_cnt', 'v_ds_sx', 'v_ds_sz', 'v_ds_x0', 'v_ds_x1', 'v_ds_y0', 'v_ds_type',
+        'v_dl_x0', 'v_dl_y0', 'v_dl_x1', 'v_dl_y1', 'v_dl_dx', 'v_dl_dy', 'v_dl_sx', 'v_dl_sy', 'v_dl_err',
         'v_hn_x', 'v_hn_rem',
     ]
     for vn in var_names:
@@ -2239,6 +2862,12 @@ def build():
     a.bytes(bytes(len(S) * 2))
     a.label('v_sec_seen')
     a.bytes(bytes(len(S) * 2))
+    a.label('v_vx_stamp')
+    a.bytes(bytes(len(vs) * 2))
+    a.label('v_vx_tx')
+    a.bytes(bytes(len(vs) * 2))
+    a.label('v_vx_tz')
+    a.bytes(bytes(len(vs) * 2))
     a.label('v_things')
     a.bytes(bytes(len(THINGS) * 16))
     a.label('v_pq')
@@ -2256,6 +2885,9 @@ def build():
     exf = a.build_exf('start')
     with open('doom.exf', 'wb') as f:
         f.write(exf)
+    with open('doom.lbl', 'w') as f:
+        for k, v in sorted(a.labels.items(), key=lambda x: x[1]):
+            f.write(f'{v:06x} {k}\n')
     print(f'Built doom.exf: {len(exf)} bytes (load=0x{a.org:06x}, entry=0x{a.labels["start"]:06x})')
 
 

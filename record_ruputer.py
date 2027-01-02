@@ -129,14 +129,23 @@ def run_frame(sim, keys=0, main_loop_pc=0x4000f):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     exf = os.path.join(here, 'doom.exf')
+    lbl = os.path.join(here, 'doom.lbl')
     out_gif = os.path.join(here, 'docs', 'doom-ruputer.gif')
+
+    main_loop_pc = 0x4000f
+    if os.path.exists(lbl):
+        for line in open(lbl):
+            parts = line.strip().split()
+            if len(parts) >= 2 and parts[1] == 'main_loop':
+                main_loop_pc = int(parts[0], 16)
+                break
 
     sim = RuputerSim()
     sim.load_exf(exf)
     # Run init_game until first main_loop
     for _ in range(50_000):
         sim.step()
-        if sim.pc == 0x4000f:
+        if sim.pc == main_loop_pc:
             break
 
     # Scripted gameplay: look around, walk, fire, open door, enter room, toggle automap
@@ -157,7 +166,7 @@ def main():
 
     frames = []
     for k in script:
-        frames.append(run_frame(sim, k))
+        frames.append(run_frame(sim, k, main_loop_pc=main_loop_pc))
 
     write_gif(out_gif, frames, sim.WIDTH, sim.HEIGHT, scale=4, delay_cs=7)
     size_kb = os.path.getsize(out_gif) / 1024
