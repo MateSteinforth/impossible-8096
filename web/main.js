@@ -129,6 +129,22 @@ function bootGame(skipPrecalc = true) {
 }
 
 function handleResize() {
+  const stage = canvas.closest('.stage');
+  const bezel = canvas.closest('.bezel');
+  if (stage && bezel) {
+    const cs = getComputedStyle(stage);
+    const availW = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const availH = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const aspect = 4 / 3;
+    let w = availW;
+    let h = w / aspect;
+    if (h > availH) {
+      h = availH;
+      w = h * aspect;
+    }
+    bezel.style.width = `${Math.floor(w)}px`;
+    bezel.style.height = `${Math.floor(h)}px`;
+  }
   const rect = canvas.getBoundingClientRect();
   crt.resize(rect.width, rect.height);
 }
